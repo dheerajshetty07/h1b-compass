@@ -25,6 +25,58 @@
 - **Styling:** Tailwind CSS v4
 - **Deployment:** Vercel (with Cron for auto-refresh)
 
+## Architecture
+
+``` mermaid
+
+flowchart TD
+    subgraph Client["Browser: Next.js App Router UI"]
+        DASH["Dashboard<br/>latest policies, stage checklist"]
+        RADAR["Policy Radar<br/>filters + search"]
+        WAGE["Wage Strategy<br/>job title, metro, work arrangement"]
+        RES["Resource Library<br/>official links, definitions, FAQs"]
+    end
+
+    subgraph Server["Vercel: Next.js API routes"]
+        API_POL["GET /api/policies"]
+        API_SOC["POST /api/soc-match"]
+        API_WAGE["GET /api/wages"]
+        API_SIM["POST /api/simulate"]
+        API_REF["POST /api/refresh"]
+    end
+
+    LIB["Business logic (src/lib)<br/>soc-matcher · selection-simulator · locations"]
+    PRISMA["Prisma ORM (db.ts)"]
+
+    DB[("PostgreSQL (Neon)<br/>policy_document · occupation · soc_match_index<br/>wages_oflc · wages_oews · ingest_run · data_refresh_log")]
+
+    subgraph Sources["Free public data sources"]
+        FR["Federal Register API<br/>REST, no key"]
+        ONET["O*NET database<br/>ZIP of XLSX"]
+        OFLC["DOL FLAG (OFLC)<br/>ZIP of CSV"]
+        OEWS["BLS OEWS<br/>ZIP of XLSX"]
+    end
+
+    SEED["scripts/seed.ts<br/>npm run seed (local only)<br/>ingest modules + TF-IDF index build"]
+    CRON["Vercel Cron<br/>daily at noon UTC"]
+
+    DASH -->|"latest 5 policies"| API_POL
+    RADAR -->|"type, tag, search filters"| API_POL
+    WAGE -->|"1. match job title"| API_SOC
+    WAGE -->|"2. prevailing + market wages"| API_WAGE
+    WAGE -->|"3. selection weight"| API_SIM
+
+    API_POL & API_SOC & API_WAGE & API_SIM & API_REF --> LIB
+    LIB --> PRISMA --> DB
+
+    CRON -->|"triggers"| API_REF
+    API_REF <-->|"re-fetch policy documents"| FR
+
+    FR & ONET & OFLC & OEWS -->|"initial load"| SEED
+    SEED -->|"bulk insert"| DB
+
+```
+
 ## Quick Start
 
 ### Prerequisites
