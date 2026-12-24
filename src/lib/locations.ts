@@ -8,7 +8,7 @@ export interface LocationInfo {
   cbsaCode: string
   oewsAreaCode: string
   displayName: string
-  areaType: 'msa' | 'state'
+  areaType: 'msa'
 }
 
 // Major US metropolitan areas with CBSA codes and O*NET area codes
@@ -52,7 +52,7 @@ export const LOCATIONS: LocationInfo[] = [
   { city: 'Orlando', state: 'FL', cbsaCode: '36740', oewsAreaCode: '36740', displayName: 'Orlando-Kissimmee-Sanford, FL', areaType: 'msa' },
   { city: 'Raleigh', state: 'NC', cbsaCode: '39580', oewsAreaCode: '39580', displayName: 'Raleigh-Cary, NC', areaType: 'msa' },
   { city: 'Minneapolis', state: 'MN', cbsaCode: '33460', oewsAreaCode: '33460', displayName: 'Minneapolis-St. Paul-Bloomington, MN-WI', areaType: 'msa' },
-  { city: 'Cleveland', state: 'OH', cbsaCode: '17460', oewsAreaCode: '17460', displayName: 'Cleveland-Elyria, OH', areaType: 'msa' },
+  { city: 'Cleveland', state: 'OH', cbsaCode: '17410', oewsAreaCode: '17410', displayName: 'Cleveland, OH', areaType: 'msa' },
   { city: 'Pittsburgh', state: 'PA', cbsaCode: '38300', oewsAreaCode: '38300', displayName: 'Pittsburgh, PA', areaType: 'msa' },
   { city: 'Cincinnati', state: 'OH', cbsaCode: '17140', oewsAreaCode: '17140', displayName: 'Cincinnati, OH-KY-IN', areaType: 'msa' },
   { city: 'St. Louis', state: 'MO', cbsaCode: '41180', oewsAreaCode: '41180', displayName: 'St. Louis, MO-IL', areaType: 'msa' },
@@ -65,18 +65,6 @@ export const LOCATIONS: LocationInfo[] = [
   { city: 'Rochester', state: 'NY', cbsaCode: '40380', oewsAreaCode: '40380', displayName: 'Rochester, NY', areaType: 'msa' },
   { city: 'Birmingham', state: 'AL', cbsaCode: '13820', oewsAreaCode: '13820', displayName: 'Birmingham-Hoover, AL', areaType: 'msa' },
 ]
-
-// State-level fallback codes
-export const STATE_CODES: Record<string, string> = {
-  AL: '01', AK: '02', AZ: '04', AR: '05', CA: '06', CO: '08', CT: '09',
-  DE: '10', DC: '11', FL: '12', GA: '13', HI: '15', ID: '16', IL: '17',
-  IN: '18', IA: '19', KS: '20', KY: '21', LA: '22', ME: '23', MD: '24',
-  MA: '25', MI: '26', MN: '27', MS: '28', MO: '29', MT: '30', NE: '31',
-  NV: '32', NH: '33', NJ: '34', NM: '35', NY: '36', NC: '37', ND: '38',
-  OH: '39', OK: '40', OR: '41', PA: '42', RI: '44', SC: '45', SD: '46',
-  TN: '47', TX: '48', UT: '49', VT: '50', VA: '51', WA: '53', WV: '54',
-  WI: '55', WY: '56', PR: '72'
-}
 
 // Search locations by city name or state abbreviation
 export function searchLocations(query: string): LocationInfo[] {
@@ -94,7 +82,7 @@ export function searchLocations(query: string): LocationInfo[] {
 // Find a location by city, state string (e.g., "San Francisco, CA")
 export function findLocation(cityState: string): LocationInfo | null {
   const parts = cityState.split(',').map(s => s.trim())
-  if (parts.length < 2) return null
+  if (parts.length < 2 || !parts[0]) return null
 
   const city = parts[0].toLowerCase()
   const state = parts[1].toUpperCase()
@@ -109,20 +97,5 @@ export function findLocation(cityState: string): LocationInfo | null {
   const partial = LOCATIONS.find(l =>
     l.city.toLowerCase().includes(city) && l.state === state
   )
-  if (partial) return partial
-
-  // Fallback to state-level
-  const stateCode = STATE_CODES[state]
-  if (stateCode) {
-    return {
-      city: parts[0],
-      state,
-      cbsaCode: stateCode,
-      oewsAreaCode: stateCode,
-      displayName: state,
-      areaType: 'state'
-    }
-  }
-
-  return null
+  return partial ?? null
 }

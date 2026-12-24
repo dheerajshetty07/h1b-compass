@@ -90,8 +90,8 @@ export async function GET(request: NextRequest) {
 
         // Get refresh metadata
         const [oflcRefresh, oewsRefresh] = await Promise.all([
-            prisma.dataRefreshLog.findUnique({ where: { dataset: 'oflc' } }),
-            prisma.dataRefreshLog.findUnique({ where: { dataset: 'oews' } })
+            prisma.dataRefreshLog.findUnique({ where: { dataset: 'oflc_wages' } }),
+            prisma.dataRefreshLog.findUnique({ where: { dataset: 'oews_wages' } })
         ])
 
         const response: WageResponse = {
@@ -99,7 +99,7 @@ export async function GET(request: NextRequest) {
             location: {
                 areaCode,
                 areaType: oflcWage?.areaType || 'unknown',
-                displayName: areaCode // Would need location lookup for full name
+                displayName: oflcWage?.areaName || oewsWage?.areaTitle || areaCode
             },
 
             oflc: {

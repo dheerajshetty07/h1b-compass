@@ -1,41 +1,16 @@
 // src/app/page.tsx
-// Home Dashboard - Policy feed, saved scenarios, stage checklist
+// Home Dashboard - Policy feed, example roles, stage checklist
 'use client'
 
 import { useState, useEffect } from 'react'
-import { PolicyCard } from '@/components/PolicyCard'
-import { ChevronDown, ExternalLink, CheckCircle, Clock, Layers, Radio, MapPin, DollarSign } from 'lucide-react'
+import { PolicyCard, type Policy } from '@/components/PolicyCard'
+import { ChevronDown, ExternalLink, CheckCircle, Clock, Layers, Radio, MapPin } from 'lucide-react'
 import Link from 'next/link'
 
-// Demo scenarios data
-const DEMO_SCENARIOS = [
-  {
-    id: '1',
-    title: 'Software Engineer',
-    location: 'San Francisco, CA',
-    socCode: '15-1252',
-    status: 'Level III',
-    salary: 185000,
-    entries: 3
-  },
-  {
-    id: '2',
-    title: 'Data Analyst',
-    location: 'New York, NY',
-    socCode: '15-2051',
-    status: 'Level II',
-    salary: 95000,
-    entries: 2
-  },
-  {
-    id: '3',
-    title: 'ML Engineer',
-    location: 'Seattle, WA',
-    socCode: '15-2051',
-    status: 'Level IV',
-    salary: 220000,
-    entries: 4
-  }
+const EXAMPLE_ROLES = [
+  { title: 'Software Engineer', location: 'San Francisco, CA' },
+  { title: 'Data Analyst', location: 'New York, NY' },
+  { title: 'Machine Learning Engineer', location: 'Seattle, WA' }
 ]
 
 // Stage checklist data
@@ -55,7 +30,7 @@ const STAGE_CHECKLISTS = {
   'STEM OPT': [
     { label: '24-month STEM extension approved', done: true },
     { label: 'I-983 training plan filed', done: true },
-    { label: 'Register for H-1B lottery (FY 2027)', done: false },
+    { label: 'Register for H-1B selection (FY 2028)', done: false },
     { label: 'Negotiate wage level strategy', done: false }
   ],
   'H-1B': [
@@ -66,61 +41,10 @@ const STAGE_CHECKLISTS = {
   ]
 }
 
-// Demo policy data
-const DEMO_POLICIES = [
-  {
-    id: '1',
-    source: 'federalregister',
-    docNumber: 'DEMO-001',
-    title: '[DEMO] H-1B Modernization Final Rule: Wage-Based Selection Process',
-    type: 'RULE',
-    status: 'final',
-    agencyNames: ['DHS', 'USCIS'],
-    publicationDate: '2024-12-18',
-    effectiveDate: '2026-02-27',
-    abstract: 'This final rule establishes a wage-level based selection process for H-1B cap-subject petitions.',
-    officialUrl: 'https://www.federalregister.gov/documents/search?conditions%5Bagencies%5D%5B%5D=homeland-security-department&conditions%5Bterm%5D=H-1B',
-    pdfUrl: null,
-    tags: ['h1b', 'selection', 'wage'],
-    impactSummary: {
-      bullets: [
-        'Final Rule - Takes effect February 27, 2026',
-        'Wage levels I-IV get 1-4 entries respectively in selection pool',
-        'Higher wage = more entries = greater selection weight'
-      ]
-    },
-    fetchedAt: new Date().toISOString(),
-    sourceUrl: 'https://www.federalregister.gov'
-  },
-  {
-    id: '2',
-    source: 'federalregister',
-    docNumber: 'DEMO-002',
-    title: '[DEMO] OPT Extension for STEM Degree Holders: Program Updates',
-    type: 'NOTICE',
-    status: 'notice',
-    agencyNames: ['DHS', 'ICE'],
-    publicationDate: '2024-11-15',
-    effectiveDate: null,
-    abstract: 'Notice regarding updates to the STEM OPT extension program eligibility.',
-    officialUrl: 'https://www.federalregister.gov/documents/search?conditions%5Bagencies%5D%5B%5D=homeland-security-department&conditions%5Bterm%5D=STEM+OPT',
-    pdfUrl: null,
-    tags: ['opt', 'stem_opt'],
-    impactSummary: {
-      bullets: [
-        'Notice regarding STEM OPT program updates',
-        'Affects 24-month extension eligibility criteria'
-      ]
-    },
-    fetchedAt: new Date().toISOString(),
-    sourceUrl: 'https://www.federalregister.gov'
-  }
-]
-
 export default function HomePage() {
   const [selectedStage, setSelectedStage] = useState<keyof typeof STAGE_CHECKLISTS>('STEM OPT')
   const [expandedStage, setExpandedStage] = useState(true)
-  const [policies, setPolicies] = useState<any[]>([])
+  const [policies, setPolicies] = useState<Policy[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -195,13 +119,11 @@ export default function HomePage() {
                   status={policy.status}
                   publicationDate={policy.publicationDate}
                   effectiveDate={policy.effectiveDate}
-                  abstract={policy.abstract}
                   officialUrl={policy.officialUrl}
                   pdfUrl={policy.pdfUrl}
                   tags={policy.tags}
                   impactSummary={policy.impactSummary}
                   fetchedAt={policy.fetchedAt}
-                  sourceUrl={policy.sourceUrl}
                 />
               ))
             ) : (
@@ -214,51 +136,26 @@ export default function HomePage() {
 
         {/* Sidebar */}
         <div className="space-y-6">
-          {/* Saved Scenarios */}
+          {/* Example roles */}
           <div className="card">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="section-header text-base">
-                <Layers className="w-5 h-5" strokeWidth={1.5} />
-                Your Scenarios
-              </h3>
-              <Link href="/wage-strategy" className="text-xs font-medium text-primary">
-                + Add
-              </Link>
-            </div>
+            <h3 className="section-header text-base mb-4">
+              <Layers className="w-5 h-5" strokeWidth={1.5} />
+              Example Roles
+            </h3>
 
             <div className="space-y-3">
-              {DEMO_SCENARIOS.map(scenario => (
-                <div
-                  key={scenario.id}
-                  className="p-3 rounded-xl cursor-pointer transition-colors bg-secondary border border-border"
+              {EXAMPLE_ROLES.map(role => (
+                <Link
+                  key={role.title}
+                  href={`/wage-strategy?${new URLSearchParams(role)}`}
+                  className="block p-3 rounded-xl transition-colors bg-secondary border border-border hover:border-primary"
                 >
-                  <div className="flex items-start justify-between mb-1">
-                    <div className="font-medium text-sm text-foreground">{scenario.title}</div>
-                    <span
-                      className="text-xs px-1.5 py-0.5 rounded font-medium"
-                      style={{
-                        background: scenario.entries === 4 ? 'var(--success-bg)' :
-                          scenario.entries === 3 ? 'rgba(139, 92, 246, 0.1)' :
-                            scenario.entries === 2 ? 'var(--accent-bg)' :
-                              'var(--secondary)',
-                        color: scenario.entries === 4 ? 'var(--success)' :
-                          scenario.entries === 3 ? '#8B5CF6' :
-                            scenario.entries === 2 ? 'var(--primary)' :
-                              'var(--foreground-muted)'
-                      }}
-                    >
-                      {scenario.entries}× weight
-                    </span>
-                  </div>
+                  <div className="font-medium text-sm text-foreground mb-1">{role.title}</div>
                   <div className="flex items-center gap-1 text-xs text-muted-foreground">
                     <MapPin className="w-3 h-3" strokeWidth={2} />
-                    {scenario.location}
+                    {role.location}
                   </div>
-                  <div className="flex items-center gap-1 text-xs mt-1 text-foreground-subtle">
-                    <DollarSign className="w-3 h-3" strokeWidth={2} />
-                    {scenario.salary.toLocaleString()}/yr • {scenario.status}
-                  </div>
-                </div>
+                </Link>
               ))}
             </div>
           </div>

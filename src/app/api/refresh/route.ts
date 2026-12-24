@@ -1,59 +1,29 @@
-// src/app/api/refresh/route.ts
-// Data refresh endpoint - triggers Federal Register ingestion
-// Use with Vercel Cron or manual calls to keep policy data fresh
+// Refreshes Federal Register data. Vercel Cron calls this with GET and the CRON_SECRET bearer token.
 
 import { NextRequest, NextResponse } from 'next/server'
 import { ingestFederalRegister } from '@/lib/ingest/federal-register'
-import { prisma } from '@/lib/db'
+import { checkRefreshAuth } from '@/lib/refresh-auth'
 
-export async function POST(request: NextRequest) {
-  // Optional: check for a refresh secret to prevent abuse
-  const secret = request.nextUrl.searchParams.get('secret')
-  const expectedSecret = process.env.REFRESH_SECRET
+export const dynamic = 'force-dynamic'
+export const maxDuration = 60
 
-  if (expectedSecret && secret !== expectedSecret) {
+async function refresh(request: NextRequest) {
+  const auth = checkRefreshAuth(request.headers.get('authorization'), process.env.CRON_SECRET)
+  if (auth === 'not-configured') {
+    console.error('Refresh blocked: CRON_SECRET is not set')
+    return NextResponse.json({ error: 'Refresh is not configured' }, { status: 503 })
+  }
+  if (auth === 'unauthorized') {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
   try {
-    // Clear cache to force re-fetch
-    await prisma.dataRefreshLog.deleteMany({ where: { dataset: 'federal_register' } })
-    await prisma.policyDocument.deleteMany({})
-
-    const result = await ingestFederalRegister()
-
-    return NextResponse.json({
-      success: true,
-      message: `Refreshed Federal Register data`,
-      recordsProcessed: result.recordCount,
-      timestamp: new Date().toISOString()
-    })
+    const { recordCount } = await ingestFederalRegister()
+    return NextResponse.json({ success: true, recordsProcessed: recordCount, timestamp: new Date().toISOString() })
   } catch (error) {
     console.error('Refresh failed:', error)
-    return NextResponse.json(
-      { error: 'Refresh failed', details: error instanceof Error ? error.message : 'Unknown error' },
-      { status: 500 }
-    )
+    return NextResponse.json({ error: 'Refresh failed' }, { status: 500 })
   }
 }
 
-export async function GET(request: NextRequest) {
-  // Return current data freshness status
-  const logs = await prisma.dataRefreshLog.findMany({
-    orderBy: { lastChecked: 'desc' }
-  })
-
-  const policyCount = await prisma.policyDocument.count()
-
-  return NextResponse.json({
-    datasets: logs.map(log => ({
-      dataset: log.dataset,
-      lastChecked: log.lastChecked,
-      lastUpdated: log.lastUpdated,
-      version: log.version,
-      status: log.status
-    })),
-    policyDocumentCount: policyCount,
-    timestamp: new Date().toISOString()
-  })
-}
+export { refresh as GET, refresh as POST }

@@ -1,7 +1,10 @@
 // src/components/WageLevelDisplay.tsx
 'use client'
 
+import { OEWS_TOP_CODE } from '@/lib/ingest/normalize'
 import { ExternalLink, Info, DollarSign, TrendingUp } from 'lucide-react'
+
+const WAGE_RULE_URL = 'https://www.federalregister.gov/d/2026-25225'
 
 interface WageLevelDisplayProps {
     oflc: {
@@ -31,11 +34,9 @@ interface WageLevelDisplayProps {
         sourceUrl: string
         ingestedAt: string
     }
-    socCode: string
-    location: string
 }
 
-export function WageLevelDisplay({ oflc, oews, socCode, location }: WageLevelDisplayProps) {
+export function WageLevelDisplay({ oflc, oews }: WageLevelDisplayProps) {
     const formatCurrency = (amount: number | null) => {
         if (amount === null) return 'N/A'
         return new Intl.NumberFormat('en-US', {
@@ -56,7 +57,7 @@ export function WageLevelDisplay({ oflc, oews, socCode, location }: WageLevelDis
                             OFLC Prevailing Wages
                         </h3>
                         <p className="text-xs mt-1 text-foreground-subtle">
-                            For LCA filings • {oflc.wageYear || 'N/A'} wage year
+                            For LCA filings • {oflc.wageYear ? `July ${oflc.wageYear} to June ${oflc.wageYear + 1}` : 'N/A'}
                         </p>
                     </div>
                     <a
@@ -105,7 +106,11 @@ export function WageLevelDisplay({ oflc, oews, socCode, location }: WageLevelDis
                 <div className="mt-4 p-3 rounded-lg border text-xs bg-secondary border-border">
                     <Info className="inline w-3.5 h-3.5 mr-1.5 text-primary" strokeWidth={2} />
                     <span className="text-muted-foreground">
-                        These are the official prevailing wages for H-1B LCA filings.
+                        Official DOL prevailing wages for H-1B LCA filings. A{' '}
+                        <a href={WAGE_RULE_URL} target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                            final rule
+                        </a>{' '}
+                        raises all four levels for LCAs filed on or after February 9, 2027. Those higher levels are not shown here.{' '}
                         Last updated: {new Date(oflc.ingestedAt).toLocaleDateString()}
                     </span>
                 </div>
@@ -163,7 +168,7 @@ export function WageLevelDisplay({ oflc, oews, socCode, location }: WageLevelDis
                                             />
                                         </div>
                                         <span className="w-16 sm:w-20 text-right text-[10px] sm:text-xs font-medium text-foreground flex-shrink-0">
-                                            {formatCurrency(p.value)}
+                                            {formatCurrency(p.value)}{p.value === OEWS_TOP_CODE && '+'}
                                         </span>
                                     </div>
                                 ))}

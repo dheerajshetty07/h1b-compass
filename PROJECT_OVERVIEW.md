@@ -31,7 +31,7 @@
 
 H1B Compass is a web application that helps F-1/OPT/H-1B workers navigate the US immigration system by providing:
 
-- **Policy Radar** — Real-time tracking of Federal Register documents related to H-1B, F-1, OPT, and STEM OPT. Auto-refreshes daily via Vercel Cron.
+- **Policy Radar** — Daily tracking of Federal Register documents related to H-1B, F-1, OPT, and STEM OPT. Auto-refreshes daily via Vercel Cron.
 - **Wage Strategy** — Title-first SOC code matching, OFLC prevailing wage lookup, BLS OEWS market wage comparison, and selection weight simulator
 - **Selection Simulator** — Visualizes the wage-based H-1B selection weight system (effective Feb 27, 2026)
 - **Resource Library** — Curated official government links, key definitions, and FAQs
@@ -138,7 +138,7 @@ H1B Compass is a web application that helps F-1/OPT/H-1B workers navigate the US
 │                                                                              │
 │  ┌──────────────────────────────────────────────────────────────┐            │
 │  │  Vercel Cron (daily at noon UTC)                              │            │
-│  │  ──► POST /api/refresh ──► Re-fetches Federal Register       │            │
+│  │  ──► GET  /api/refresh ──► Re-fetches Federal Register       │            │
 │  └──────────────────────────────────────────────────────────────┘            │
 └─────────────────────────────────────────────────────────────────────────────┘
 
@@ -276,7 +276,8 @@ H1B Compass is a web application that helps F-1/OPT/H-1B workers navigate the US
 | `src/app/api/wages/route.ts` | `GET` — Lookup OFLC prevailing wages + BLS OEWS market wages by SOC + area |
 | `src/app/api/soc-match/route.ts` | `POST` — Match job title/description to SOC codes (title-first matching). `GET` for testing/debugging |
 | `src/app/api/simulate/route.ts` | `POST` — Simulate H-1B selection weight based on salary and wage levels |
-| `src/app/api/refresh/route.ts` | `POST` — Trigger data refresh (Federal Register). `GET` — Check data freshness status |
+| `src/app/api/refresh/route.ts` | `GET`/`POST` — Refresh Federal Register data (needs `CRON_SECRET`) |
+| `src/app/api/status/route.ts` | `GET` — Data freshness for every dataset |
 
 ### Source Code — Components
 
@@ -477,27 +478,18 @@ Simulate H-1B selection weight based on salary.
 }
 ```
 
-### `POST /api/refresh`
+### `GET /api/refresh`
 
-Trigger data refresh for Federal Register. Clears cache and re-fetches.
+Refreshes Federal Register data. Called daily by Vercel Cron. Documents are updated in place; nothing is deleted.
 
-**Query Parameters:**
-
-| Param | Type | Description |
-|-------|------|-------------|
-| `secret` | string | Optional — matches `REFRESH_SECRET` env var if set |
+Requires `Authorization: Bearer <CRON_SECRET>`. Returns 401 for a wrong secret and 503 if `CRON_SECRET` is not set.
 
 **Response:**
 ```json
-{
-  "success": true,
-  "message": "Refreshed Federal Register data",
-  "recordsProcessed": 6,
-  "timestamp": "2026-04-04T20:00:09.487Z"
-}
+{ "success": true, "recordsProcessed": 60, "timestamp": "2026-12-24T12:00:05.000Z" }
 ```
 
-### `GET /api/refresh`
+### `GET /api/status`
 
 Check data freshness status for all datasets.
 
@@ -554,7 +546,7 @@ IngestRun 1──N Occupation
 
 | Dataset | Update Frequency | Method |
 |---------|-----------------|--------|
-| Federal Register | Daily | Vercel Cron → `POST /api/refresh` |
+| Federal Register | Daily | Vercel Cron → `GET /api/refresh` |
 | OFLC Wages | Annually (July) | Download ZIP, run seed |
 | OEWS Wages | Annually (May) | Download ZIP, run seed |
 | O*NET | Annually | Download ZIP, run seed |
@@ -679,7 +671,7 @@ The app includes a `/api/refresh` endpoint with Vercel Cron configured to run da
 | Variable | Description | Required | Example |
 |----------|-------------|----------|---------|
 | `DATABASE_URL` | PostgreSQL connection string | Yes | `postgresql://user:pass@host/db?sslmode=require` |
-| `REFRESH_SECRET` | Optional secret to protect refresh endpoint | No | `your-secret-string` |
+| `CRON_SECRET` | Protects the refresh endpoint; refresh is disabled without it | Yes | output of `openssl rand -hex 32` |
 
 ### Deployment Checklist
 
@@ -687,7 +679,7 @@ The app includes a `/api/refresh` endpoint with Vercel Cron configured to run da
 - [ ] `DATABASE_URL` set in Vercel environment variables
 - [ ] Database seeded with `npm run seed`
 - [ ] Vercel Cron active (daily refresh)
-- [ ] (Optional) `REFRESH_SECRET` set to protect refresh endpoint
+- [ ] `CRON_SECRET` set, otherwise the daily refresh returns 503
 
 ---
 
