@@ -35,4 +35,4 @@ Where the project stands and what is next. Update this file whenever either chan
 2. Check the Vercel preview, then merge.
 3. `npm run seed` writes to whatever `DATABASE_URL` points at. Check `.env` first, because it may be the live database.
 
-See the [README](../README.md) for setup and the [technical reference](./TECHNICAL_REFERENCE.md) for the API, database and yearly upkeep.
+See [setup and deployment](./SETUP.md) for installation and commands, and the [technical reference](./TECHNICAL_REFERENCE.md) for the API, database and yearly upkeep.
