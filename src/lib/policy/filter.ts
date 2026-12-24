@@ -1,4 +1,4 @@
-import type { Policy } from '@/components/PolicyCard'
+import type { Policy } from '@/components/policy/PolicyCard'
 
 export interface PolicyFilters {
   type: string // 'all' or a Federal Register type code

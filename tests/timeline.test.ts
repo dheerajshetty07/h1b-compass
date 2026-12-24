@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { Policy } from '../src/components/PolicyCard'
+import type { Policy } from '../src/components/policy/PolicyCard'
 import { keyDates } from '../src/lib/policy/timeline'
 
 const doc = (type: string, effectiveDate: string | null, bullets: string[] = []) =>

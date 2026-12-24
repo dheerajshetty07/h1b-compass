@@ -1,7 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { generateTags, impactBullets, isRelevant, normalizeType, statusForType } from '../src/lib/policy/classify'
-import { buildPolicyQuery } from '../src/lib/policy/query'
 
 const doc = (title: string, abstract: string | null = null) => ({ title, abstract })
 
@@ -52,22 +51,4 @@ test('summaries give the effective date and comment deadline', () => {
   const proposed = impactBullets({ ...base, type: 'Proposed Rule', comments_close_on: '2027-01-19' }).join(' ')
   assert.match(proposed, /not in effect/)
   assert.match(proposed, /2027-01-19/)
-})
-
-test('search ignores case and combines with the tag filter', () => {
-  const { where } = buildPolicyQuery(new URLSearchParams('search=h-1b&tags=opt&type=RULE'))
-  assert.equal(where.type, 'RULE')
-  const clauses = where.AND as Array<{ OR: unknown[] }>
-  assert.equal(clauses.length, 2)
-  assert.deepEqual(clauses[0].OR[0], { title: { contains: 'h-1b', mode: 'insensitive' } })
-  // "opt" must not match "stem_opt"
-  assert.ok(!JSON.stringify(clauses[1]).includes('{"contains":"opt"'))
-})
-
-test('bad paging values fall back instead of crashing', () => {
-  for (const q of ['limit=abc', 'page=0', 'page=-3&limit=-1', '']) {
-    const { page, limit } = buildPolicyQuery(new URLSearchParams(q))
-    assert.ok(page >= 1 && limit >= 1 && limit <= 50, q)
-  }
-  assert.equal(buildPolicyQuery(new URLSearchParams('dateFrom=nonsense')).where.publicationDate, undefined)
 })

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import areas from '../src/data/areas.json'
-import { searchAreas } from '../src/lib/areas'
+import { searchAreas } from '../src/lib/wages/areas'
 
 const top = (query: string) => searchAreas(areas, query)[0]
 
