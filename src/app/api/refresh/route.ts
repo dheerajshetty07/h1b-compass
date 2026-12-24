@@ -1,7 +1,9 @@
 // Refreshes Federal Register data. Vercel Cron calls this with GET and the CRON_SECRET bearer token.
 
+import { revalidateTag } from 'next/cache'
 import { NextRequest, NextResponse } from 'next/server'
 import { ingestFederalRegister } from '@/lib/ingest/federal-register'
+import { POLICIES_TAG } from '@/lib/policy/load'
 import { checkRefreshAuth } from '@/lib/refresh-auth'
 
 export const dynamic = 'force-dynamic'
@@ -19,6 +21,7 @@ async function refresh(request: NextRequest) {
 
   try {
     const { recordCount } = await ingestFederalRegister()
+    revalidateTag(POLICIES_TAG, 'max')
     return NextResponse.json({ success: true, recordsProcessed: recordCount, timestamp: new Date().toISOString() })
   } catch (error) {
     console.error('Refresh failed:', error)
