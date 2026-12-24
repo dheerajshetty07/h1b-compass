@@ -27,6 +27,16 @@ H1B Compass shows where a salary stands today and where it is likely to stand un
 
 All data comes from public government sources, and no account is needed.
 
+## Why It Was Built
+
+The information behind an H-1B decision is public, but it is scattered. New rules are published in the Federal Register, official wage levels come from the Department of Labor, market wages come from the Bureau of Labor Statistics, and lottery guidance comes from USCIS. Each site has its own format and terms, and none of them shows what a rule change means for one person's salary.
+
+H1B Compass brings these sources together in one place, so users can:
+
+- **Estimate** where their salary stands today and under the new rule
+- **Plan** their next steps, from F-1 to H-1B
+- **Stay updated** on the latest rules, deadlines and policy changes
+
 ## Features
 
 - **Wage Strategy** -- Enter a job title, place and salary to see your wage level today and an estimate under the rule that takes effect February 9, 2027. Covers all 530 US wage areas, and every comparison has a link you can share
