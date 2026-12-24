@@ -145,7 +145,7 @@ H1B Compass is a web application that helps F-1/OPT/H-1B workers navigate the US
 │       │                                                                      │
 │       ▼                                                                      │
 │  ┌─────────────┐                                                             │
-│  │  Dashboard   │  ← Fetches latest 5 policies from /api/policies            │
+│  │  Dashboard   │  ← Saved page with the latest 5 policies                   │
 │  │  (/)         │  ← Shows stage checklist (F-1, OPT, STEM OPT, H-1B)       │
 │  │              │  ← Shows saved scenarios (demo data)                       │
 │  └──────┬───────┘                                                             │
@@ -256,8 +256,8 @@ H1B Compass is a web application that helps F-1/OPT/H-1B workers navigate the US
 | File | Purpose |
 |------|---------|
 | `src/app/layout.tsx` | Root layout — Navigation, ThemeProvider, global styles |
-| `src/app/page.tsx` | **Dashboard** — Policy feed, stage checklist, saved scenarios |
-| `src/app/policy-radar/page.tsx` | **Policy Radar** — Federal Register feed with type/tag/search filters |
+| `src/app/page.tsx` | **Dashboard** — Policy feed, stage checklist, example roles. Saved page, renewed after each refresh |
+| `src/app/policy-radar/page.tsx` | **Policy Radar** — Federal Register feed with type/tag/search filters. Saved page; filtering runs in the browser |
 | `src/app/wage-strategy/page.tsx` | **Wage Strategy** — SOC matching, wage analysis, selection simulator |
 | `src/app/resources/page.tsx` | **Resources** — Official links, definitions, FAQs, disclaimer |
 | `src/app/globals.css` | Global styles — theme variables, component classes, animations |
@@ -279,6 +279,8 @@ H1B Compass is a web application that helps F-1/OPT/H-1B workers navigate the US
 |------|---------|
 | `src/components/Navigation.tsx` | Top navigation bar with logo, nav links, mobile menu button |
 | `src/components/ThemeProvider.tsx` | Theme provider (locked to light mode) |
+| `src/components/Dashboard.tsx` | Dashboard layout and stage selector |
+| `src/components/PolicyRadar.tsx` | Policy list with filters |
 | `src/components/PolicyCard.tsx` | Policy document card — type badge, impact summary, tags, links |
 | `src/components/WageLevelDisplay.tsx` | Side-by-side OFLC wage levels + BLS OEWS percentile visualization |
 | `src/components/SelectionSimulator.tsx` | Interactive salary input → wage level determination → weight display |
@@ -623,7 +625,7 @@ DATABASE_URL="postgresql://..." npx tsx scripts/seed.ts
 
 ### Auto-Refresh
 
-The app includes a `/api/refresh` endpoint with Vercel Cron configured to run daily at noon UTC. This keeps Federal Register policy data fresh without manual intervention.
+The app includes a `/api/refresh` endpoint with Vercel Cron configured to run daily at noon UTC. This keeps Federal Register policy data fresh without manual intervention. Each successful refresh also renews the saved Dashboard and Policy Radar pages.
 
 ### Netlify
 

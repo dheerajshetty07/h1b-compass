@@ -62,8 +62,7 @@ flowchart TD
     SEED["scripts/seed.ts<br/>npm run seed (local only)<br/>ingest modules"]
     CRON["Vercel Cron<br/>daily at noon UTC"]
 
-    DASH -->|"latest 5 policies"| API_POL
-    RADAR -->|"type, tag, search filters"| API_POL
+    DASH & RADAR -->|"saved pages, renewed after each refresh"| PRISMA
     WAGE -->|"1. match job title"| API_SOC
     WAGE -->|"2. prevailing + market wages"| API_WAGE
     WAGE -->|"3. selection weight"| API_SIM
@@ -206,12 +205,14 @@ See [PROJECT_OVERVIEW.md](./PROJECT_OVERVIEW.md) for the complete architecture r
 1. Connect your GitHub repo to Vercel
 2. Set up a managed PostgreSQL (Neon, Supabase, or PlanetScale)
 3. Add `DATABASE_URL` to Vercel environment variables
-4. Deploy -- Vercel auto-detects Next.js
-5. Seed the production database: `DATABASE_URL="your-url" npx tsx scripts/seed.ts`
+4. Create the tables and load the data: `DATABASE_URL="your-url" npx prisma db push`, then `DATABASE_URL="your-url" npm run seed`
+5. Deploy -- Vercel auto-detects Next.js. The build reads policies from the database, so it needs step 4 first
 
 ### Auto-Refresh
 
 The app includes a `/api/refresh` endpoint with Vercel Cron configured to run daily at noon UTC. Vercel sends `CRON_SECRET` with each call. Documents are updated in place, so a failed run never empties the feed.
+
+The Dashboard and Policy Radar are served as saved pages with the policies already in them. A successful refresh marks them out of date, and visitors keep getting the saved copy until the new one is ready, even if the database is down.
 
 ### Environment Variables
 
