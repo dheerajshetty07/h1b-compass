@@ -7,10 +7,10 @@ import type { MatchResult } from '@/lib/soc/match'
 import type { WageComparison } from '@/lib/wages/compare'
 import { WAGE_RULE } from '@/lib/wages/levels'
 import { wageStrategyUrl } from '@/lib/wages/url'
-import { formatMoney } from '@/lib/format-money'
-import { OccupationRow } from './OccupationRow'
-import { SalaryInput, scaleFor } from './SalaryChart'
-import { WageSearch } from './WageSearch'
+import { formatMoney } from '@/lib/format'
+import { OccupationRow } from '@/components/wages/OccupationRow'
+import { SalaryInput, scaleFor } from '@/components/wages/SalaryChart'
+import { WageSearch } from '@/components/wages/WageSearch'
 
 type Matches = MatchResult & { jobTitle: string; source: { filingPeriod: string } }
 type Result = { key: string; matches: Matches; wages: WageComparison | null } | { key: string; failed: true }

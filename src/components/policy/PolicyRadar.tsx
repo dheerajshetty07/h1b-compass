@@ -1,8 +1,8 @@
 'use client'
 
 import { useState, type ReactNode } from 'react'
-import { PolicyCard, type Policy } from '@/components/PolicyCard'
-import { formatDate } from '@/lib/format-date'
+import { PolicyCard, type Policy } from '@/components/policy/PolicyCard'
+import { formatDate } from '@/lib/format'
 import { filterPolicies } from '@/lib/policy/filter'
 import { POLICY_TAGS, TAG_LABELS } from '@/lib/policy/classify'
 

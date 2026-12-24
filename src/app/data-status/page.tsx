@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
-import { loadDatasetLogs } from '@/lib/data-status'
-import { policyHealth, wageYearHealth, type Health } from '@/lib/data-health'
-import { formatDate } from '@/lib/format-date'
+import { loadDatasetLogs } from '@/lib/data-status/load'
+import { policyHealth, wageYearHealth, type Health } from '@/lib/data-status/health'
+import { formatDate } from '@/lib/format'
 import { titleIndexMeta } from '@/lib/soc'
 
 export const metadata: Metadata = {

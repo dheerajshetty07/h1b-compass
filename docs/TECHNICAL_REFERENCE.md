@@ -1,6 +1,6 @@
 # H1B Compass: technical reference
 
-The [README](./README.md) covers features, setup and deployment. This file covers what a maintainer needs after that.
+The [README](../README.md) covers features, setup and deployment. This file covers what a maintainer needs after that.
 
 ## How a page gets its data
 
@@ -21,8 +21,8 @@ If the database is down, visitors keep getting the last saved pages.
 | `src/lib/soc/` | Job title matching: `normalize.ts` (title keys), `match.ts` (ranking and evidence), `index.ts` (loads the index) |
 | `src/lib/wages/` | `levels.ts` (levels and the February 2027 estimate), `compare.ts` (wages for several occupations), `url.ts` (share links) |
 | `src/lib/policy/` | `load.ts` (cached queries), `classify.ts` (relevance, topics, summaries), `filter.ts`, `timeline.ts` |
-| `src/lib/data-status.ts`, `data-health.ts` | Import logs, and the rules for "up to date" |
-| `src/lib/areas.ts` | Search across 530 wage areas and 3,275 counties |
+| `src/lib/data-status/` | `load.ts` (import logs), `health.ts` (the rules for "up to date") |
+| `src/lib/wages/areas.ts` | Search across 530 wage areas and 3,275 counties |
 | `src/lib/stages.ts` | Checklist steps for each stage |
 | `src/lib/ingest/` | `federal-register.ts`, `oflc-wages.ts`, `oews-wages.ts`, `xlsx.ts` (row-by-row spreadsheet reader), `normalize.ts` (parsing and sanity checks) |
 | `src/data/title-index.json` | Job titles, occupation codes and filing counts. Built by `npm run build:titles` |

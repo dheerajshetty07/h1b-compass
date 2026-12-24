@@ -1,5 +1,5 @@
 import { LEVEL_NAMES, levelFor, type LevelEstimate } from '@/lib/wages/levels'
-import { formatMoney, formatThousands } from '@/lib/format-money'
+import { formatMoney, formatThousands } from '@/lib/format'
 
 export interface Scale {
   min: number

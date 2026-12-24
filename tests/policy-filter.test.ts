@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { formatDate } from '../src/lib/format-date'
+import { formatDate } from '../src/lib/format'
 import { filterPolicies } from '../src/lib/policy/filter'
 
 const policy = (id: string, type: string, tags: string[], title: string, abstract: string | null = null) => ({

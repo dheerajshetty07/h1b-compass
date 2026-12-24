@@ -1,4 +1,4 @@
-import { formatDate } from '@/lib/format-date'
+import { formatDate } from '@/lib/format'
 import { TAG_LABELS, type PolicyTag } from '@/lib/policy/classify'
 
 export interface Policy {

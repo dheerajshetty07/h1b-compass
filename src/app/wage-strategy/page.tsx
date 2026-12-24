@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
-import { WageStrategy } from '@/components/WageStrategy'
+import { WageStrategy } from '@/components/wages/WageStrategy'
 
 export const metadata: Metadata = {
   title: 'Wage Strategy - H1B Compass',

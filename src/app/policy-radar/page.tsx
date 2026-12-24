@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
-import { KeyDates } from '@/components/KeyDates'
-import { PolicyRadar } from '@/components/PolicyRadar'
+import { KeyDates } from '@/components/policy/KeyDates'
+import { PolicyRadar } from '@/components/policy/PolicyRadar'
 import { loadPolicies, loadPoliciesUpdatedAt } from '@/lib/policy/load'
 import { keyDates } from '@/lib/policy/timeline'
 

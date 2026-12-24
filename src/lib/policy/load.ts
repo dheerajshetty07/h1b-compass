@@ -1,5 +1,5 @@
 import { unstable_cache } from 'next/cache'
-import type { Policy } from '@/components/PolicyCard'
+import type { Policy } from '@/components/policy/PolicyCard'
 import { prisma } from '@/lib/db'
 
 // Pages that use these loaders are tagged with this. Renew them with revalidateTag(POLICIES_TAG, 'max'),

@@ -195,32 +195,32 @@ data/
 
 ```
 h1b-compass/
-  src/
-    app/                  # Next.js App Router
-      api/                # API routes
-        wages/compare/    # GET - Levels today and estimated for several occupations
-        soc-match/        # POST/GET - SOC code matching
-        refresh/          # GET/POST - Daily refresh (secured)
-        status/           # GET - Data freshness
-      policy-radar/       # Policy tracking page
-      wage-strategy/      # Wage analysis page
-      resources/          # Definitions, questions, links
-      data-status/        # Coverage and last update of each dataset
-    components/           # React components
-    data/                 # Job title index and wage areas
-    lib/                  # Shared libraries
-      ingest/             # Data ingestion modules (OFLC, OEWS, Federal Register)
-      soc/                # Job title matching
-      wages/              # Wage levels and estimates
-      policy/             # Policy loading, filters, timeline
-      areas.ts            # Wage area search
+  docs/                   # Handoff notes, technical reference, screenshots
   prisma/                 # Database schema
   scripts/                # Load data and rebuild the job title and area lists
+  src/
+    app/                  # Pages and API routes
+      api/
+        soc-match/        # GET/POST - Job title to occupation codes
+        wages/compare/    # GET - Levels today and estimated
+        refresh/          # GET/POST - Daily refresh (secured)
+        status/           # GET - Data freshness
+    components/           # React components, grouped by layout, home, wages and policy
+    data/                 # Job title index and wage areas
+    lib/
+      data-status/        # Coverage and health of each dataset
+      ingest/             # Federal Register, OFLC and OEWS imports
+      policy/             # Policy loading, filters, timeline
+      soc/                # Job title matching
+      wages/              # Wage levels, estimates, area search
   tests/                  # Unit tests
-  data/                   # Data files (not committed)
+  data/                   # Downloaded source files (not committed)
 ```
 
-See [PROJECT_OVERVIEW.md](./PROJECT_OVERVIEW.md) for API responses, the database schema and yearly upkeep.
+## Documentation
+
+- [Handoff](./docs/HANDOFF.md): current state, open items and how to work on the project
+- [Technical reference](./docs/TECHNICAL_REFERENCE.md): API responses, database schema and yearly upkeep
 
 ## Deployment
 
@@ -267,3 +267,7 @@ This tool is for informational purposes only and does not constitute legal advic
 [MIT](./LICENSE)
 
 Job titles and descriptions come from the [O*NET 31.1 Database](https://www.onetcenter.org/database.html) by the U.S. Department of Labor, Employment and Training Administration, used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and modified for matching. O*NET is a trademark of USDOL/ETA, which has not approved or endorsed this project. Other data comes from U.S. government publications.
+
+## Author
+
+Designed and developed by Dheeraj Shetty: [GitHub](https://github.com/dheerajshetty07), [LinkedIn](https://www.linkedin.com/in/dheerajshetty-analytics/)

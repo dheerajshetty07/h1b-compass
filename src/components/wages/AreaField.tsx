@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useId, useState } from 'react'
-import { searchAreas, type Area } from '@/lib/areas'
+import { searchAreas, type Area } from '@/lib/wages/areas'
 
 // The list is about 25 KB, so it loads only on pages that ask for a location
 export function useAreas() {

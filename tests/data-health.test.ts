@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { policyHealth, wageYearHealth } from '../src/lib/data-health'
+import { policyHealth, wageYearHealth } from '../src/lib/data-status/health'
 
 const log = (over = {}) => ({ status: 'success', lastChecked: '2026-12-24T12:00:00Z', version: '2026', ...over })
 

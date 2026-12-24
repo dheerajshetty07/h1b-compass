@@ -2,8 +2,8 @@ import type { SocMatch } from '@/lib/soc/match'
 import type { OccupationWages } from '@/lib/wages/compare'
 import { LEVEL_NAMES } from '@/lib/wages/levels'
 import { OEWS_TOP_CODE } from '@/lib/ingest/normalize'
-import { formatMoney } from '@/lib/format-money'
-import { SalaryChart, type Scale } from './SalaryChart'
+import { formatMoney } from '@/lib/format'
+import { SalaryChart, type Scale } from '@/components/wages/SalaryChart'
 
 interface OccupationRowProps {
   match: SocMatch

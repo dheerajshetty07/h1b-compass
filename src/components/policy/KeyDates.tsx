@@ -1,5 +1,5 @@
 import type { KeyDate } from '@/lib/policy/timeline'
-import { formatDate } from '@/lib/format-date'
+import { formatDate } from '@/lib/format'
 
 const LABELS = {
   upcoming: { effective: 'Takes effect', comments: 'Comments close' },

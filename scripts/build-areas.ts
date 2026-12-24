@@ -9,7 +9,7 @@ import { parse } from 'csv-parse/sync'
 import fs from 'fs'
 import path from 'path'
 import { parseOewsZip } from '../src/lib/ingest/oews-wages'
-import type { Area } from '../src/lib/areas'
+import type { Area } from '../src/lib/wages/areas'
 
 const newest = (dir: string) => {
   const file = fs.readdirSync(dir).filter(f => f.endsWith('.zip')).sort().at(-1)

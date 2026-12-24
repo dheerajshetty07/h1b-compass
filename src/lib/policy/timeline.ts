@@ -1,5 +1,5 @@
 // Dates that matter, read from the Federal Register documents we already track
-import type { Policy } from '@/components/PolicyCard'
+import type { Policy } from '@/components/policy/PolicyCard'
 
 export interface KeyDate {
   date: string // "2027-02-09"

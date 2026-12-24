@@ -2,9 +2,9 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { searchAreas, type Area } from '@/lib/areas'
+import { searchAreas, type Area } from '@/lib/wages/areas'
 import { wageStrategyUrl } from '@/lib/wages/url'
-import { AreaField, useAreas } from './AreaField'
+import { AreaField, useAreas } from '@/components/wages/AreaField'
 
 export function WageSearch({ title: initialTitle = '', area: initialArea = '' }: { title?: string; area?: string }) {
   const router = useRouter()

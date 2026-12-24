@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import type { OccupationWages } from '@/lib/wages/compare'
-import { SalaryChart, SalaryInput, scaleFor } from './SalaryChart'
+import { SalaryChart, SalaryInput, scaleFor } from '@/components/wages/SalaryChart'
 
 interface ExampleComparisonProps {
   wages: OccupationWages & { today: number[] }
