@@ -11,7 +11,7 @@
 
 ## Features
 
-- **Policy Radar** -- Real-time tracking of Federal Register documents related to H-1B, F-1, OPT, and STEM OPT. Auto-refreshes daily via Vercel Cron.
+- **Policy Radar** -- Daily tracking of Federal Register documents related to H-1B, F-1, OPT, and STEM OPT. Auto-refreshes daily via Vercel Cron.
 - **Wage Strategy** -- Title-first SOC code matching, OFLC prevailing wage lookup, BLS OEWS market wage comparison, and selection weight simulator
 - **Selection Simulator** -- Visualizes the wage-based H-1B selection weight system (effective Feb 27, 2026)
 - **Resource Library** -- Curated official government links, key definitions, and FAQs
@@ -42,7 +42,7 @@ flowchart TD
         API_SOC["POST /api/soc-match"]
         API_WAGE["GET /api/wages"]
         API_SIM["POST /api/simulate"]
-        API_REF["POST /api/refresh"]
+        API_REF["GET /api/refresh"]
     end
 
     LIB["Business logic (src/lib)<br/>soc-matcher · selection-simulator · locations"]
@@ -128,7 +128,7 @@ Place the downloaded files in the following directories, then run `npm run seed`
 ```
 data/
   onet/    -- O*NET Database ZIP (e.g., db_30_2_excel.zip)
-  oflc/    -- OFLC Wage ZIP (e.g., OFLC_Wages_2025-26.zip)
+  oflc/    -- OFLC Wage ZIP (e.g., OFLC_Wages_2026-27.zip)
   oews/    -- OEWS MSA ZIP (e.g., oesm24ma.zip)
 ```
 
@@ -139,7 +139,9 @@ data/
 | `npm run dev` | Start development server |
 | `npm run build` | Production build |
 | `npm run start` | Start production server |
-| `npm run seed` | Run data ingestion pipeline |
+| `npm run seed` | Load all datasets |
+| `npm run seed -- policies oflc` | Load only the named datasets (`onet`, `policies`, `oflc`, `oews`) |
+| `npm test` | Run tests |
 | `npm run lint` | Run ESLint |
 
 ## Project Structure
@@ -153,7 +155,8 @@ h1b-compass/
         wages/            # GET - Lookup OFLC + OEWS wages
         soc-match/        # POST/GET - SOC code matching
         simulate/         # POST - Selection weight simulation
-        refresh/          # POST/GET - Data refresh endpoint + status
+        refresh/          # GET/POST - Daily refresh (secured)
+        status/           # GET - Data freshness
       policy-radar/       # Policy tracking page
       wage-strategy/      # Wage analysis page
       resources/          # Resource library page
@@ -182,14 +185,14 @@ See [PROJECT_OVERVIEW.md](./PROJECT_OVERVIEW.md) for the complete architecture r
 
 ### Auto-Refresh
 
-The app includes a `/api/refresh` endpoint with Vercel Cron configured to run daily at noon UTC. This keeps Federal Register policy data fresh without manual intervention.
+The app includes a `/api/refresh` endpoint with Vercel Cron configured to run daily at noon UTC. Vercel sends `CRON_SECRET` with each call. Documents are updated in place, so a failed run never empties the feed.
 
 ### Environment Variables
 
 | Variable | Description | Required |
 |----------|-------------|----------|
 | `DATABASE_URL` | PostgreSQL connection string | Yes |
-| `REFRESH_SECRET` | Optional secret to protect refresh endpoint | No |
+| `CRON_SECRET` | Protects `/api/refresh`. Without it, the daily refresh stays disabled | Yes, in production |
 
 ```
 DATABASE_URL="postgresql://user:password@host/database?sslmode=require"
@@ -204,8 +207,8 @@ DATABASE_URL="postgresql://user:password@host/database?sslmode=require"
 | `/api/soc-match` | POST | Match job title to SOC codes (title-first matching) |
 | `/api/soc-match` | GET | Test matching or view DB stats |
 | `/api/simulate` | POST | Simulate H-1B selection weight based on salary |
-| `/api/refresh` | POST | Trigger data refresh (Federal Register) |
-| `/api/refresh` | GET | Check data freshness status |
+| `/api/refresh` | GET, POST | Refresh Federal Register data (needs the `CRON_SECRET` bearer token) |
+| `/api/status` | GET | Check when each dataset was last updated |
 
 ## Disclaimer
 
