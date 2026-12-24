@@ -3,25 +3,27 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { PolicyCard } from '@/components/PolicyCard'
+import { PolicyCard, type Policy } from '@/components/PolicyCard'
+import { POLICY_TAGS } from '@/lib/policy/classify'
 import { Search, Filter, RefreshCw, Radar, ExternalLink } from 'lucide-react'
 
-type FilterType = 'all' | 'RULE' | 'PRORULE' | 'NOTICE'
+type FilterType = 'all' | 'RULE' | 'PRORULE' | 'PRESDOCU' | 'NOTICE'
 type TagFilter = string | null
 
 export default function PolicyRadarPage() {
     const [typeFilter, setTypeFilter] = useState<FilterType>('all')
     const [tagFilter, setTagFilter] = useState<TagFilter>(null)
     const [searchQuery, setSearchQuery] = useState('')
-    const [policies, setPolicies] = useState<any[]>([])
+    const [policies, setPolicies] = useState<Policy[]>([])
     const [loading, setLoading] = useState(true)
-    const [hasData, setHasData] = useState<boolean | null>(null)
-
-    const commonTags = ['h1b', 'opt', 'stem_opt', 'wage', 'cap', 'selection', 'registration', 'f1']
+    const [total, setTotal] = useState(0)
+    const [failed, setFailed] = useState(false)
+    const [lastUpdated, setLastUpdated] = useState<string | null>(null)
 
     useEffect(() => {
         const fetchPolicies = async () => {
             setLoading(true)
+            setFailed(false)
             try {
                 const params = new URLSearchParams()
                 if (typeFilter !== 'all') params.append('type', typeFilter)
@@ -33,13 +35,14 @@ export default function PolicyRadarPage() {
                 if (res.ok) {
                     const data = await res.json()
                     setPolicies(data.items)
-                    setHasData(data.items.length > 0)
+                    setTotal(data.pagination.total)
+                    setLastUpdated(data.meta.lastUpdated)
                 } else {
-                    setHasData(false)
+                    setFailed(true)
                 }
             } catch (error) {
                 console.error('Failed to fetch policies', error)
-                setHasData(false)
+                setFailed(true)
             } finally {
                 setLoading(false)
             }
@@ -90,6 +93,7 @@ export default function PolicyRadarPage() {
                                 { value: 'all', label: 'All' },
                                 { value: 'RULE', label: 'Final' },
                                 { value: 'PRORULE', label: 'Proposed' },
+                                { value: 'PRESDOCU', label: 'Presidential' },
                                 { value: 'NOTICE', label: 'Notice' }
                             ].map(opt => (
                                 <button
@@ -115,7 +119,7 @@ export default function PolicyRadarPage() {
                     >
                         All
                     </button>
-                    {commonTags.map(tag => (
+                    {POLICY_TAGS.map(tag => (
                         <button
                             key={tag}
                             onClick={() => setTagFilter(tagFilter === tag ? null : tag)}
@@ -133,11 +137,15 @@ export default function PolicyRadarPage() {
             {/* Results count */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                 <p className="text-sm text-muted-foreground">
-                    Showing {policies.length} documents
+                    {loading
+                        ? 'Loading documents...'
+                        : total > policies.length
+                            ? `Showing the newest ${policies.length} of ${total} documents. Search or filter to narrow the list.`
+                            : `Showing ${policies.length} documents`}
                 </p>
                 <div className="flex items-center gap-2 text-xs text-foreground-subtle">
                     <RefreshCw className="w-3.5 h-3.5" strokeWidth={2} />
-                    Last updated: {new Date().toLocaleDateString()}
+                    Last updated: {lastUpdated ? new Date(lastUpdated).toLocaleDateString() : 'unknown'}
                 </div>
             </div>
 
@@ -158,21 +166,19 @@ export default function PolicyRadarPage() {
                             status={policy.status}
                             publicationDate={policy.publicationDate}
                             effectiveDate={policy.effectiveDate}
-                            abstract={policy.abstract}
                             officialUrl={policy.officialUrl}
                             pdfUrl={policy.pdfUrl}
                             tags={policy.tags}
                             impactSummary={policy.impactSummary}
                             fetchedAt={policy.fetchedAt}
-                            sourceUrl={policy.sourceUrl}
                         />
                     ))
-                ) : hasData === false ? (
+                ) : failed ? (
                     <div className="card text-center py-12">
                         <Radar className="w-12 h-12 mx-auto text-muted-foreground mb-4" strokeWidth={1} />
-                        <h3 className="text-lg font-semibold mb-2 text-foreground">No Policy Documents Yet</h3>
+                        <h3 className="text-lg font-semibold mb-2 text-foreground">Policies could not be loaded</h3>
                         <p className="text-muted-foreground mb-4 max-w-md mx-auto">
-                            Run the seed script to fetch policy documents from the Federal Register API.
+                            Please try again in a moment, or read the documents at the source.
                         </p>
                         <div className="flex flex-col sm:flex-row gap-3 justify-center">
                             <a
@@ -185,9 +191,6 @@ export default function PolicyRadarPage() {
                                 Browse Federal Register
                             </a>
                         </div>
-                        <p className="text-xs text-foreground-subtle mt-4">
-                            Or run <code className="px-1.5 py-0.5 bg-secondary rounded">npm run seed</code> to import data
-                        </p>
                     </div>
                 ) : (
                     <div className="text-center py-12 text-muted-foreground">

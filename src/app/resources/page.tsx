@@ -114,7 +114,7 @@ const DEFINITIONS = [
     },
     {
         term: 'Wage Levels (I-IV)',
-        definition: 'DOL wage tiers based on experience: Level I (Entry, 17th percentile), Level II (Qualified, 34th), Level III (Experienced, 50th), Level IV (Fully Competent, 67th).'
+        definition: 'DOL wage tiers based on experience: Level I (Entry, 17th percentile), Level II (Qualified, 34th), Level III (Experienced, 50th), Level IV (Fully Competent, 67th). From February 9, 2027, a DOL final rule raises these to about the 34th, 52nd, 70th and 88th percentiles.'
     },
     {
         term: 'SOC Code',
@@ -138,7 +138,7 @@ const DEFINITIONS = [
     },
     {
         term: 'Wage-Based Selection',
-        definition: 'Proposed selection method (effective Feb 27, 2026) where registrations receive entries based on wage level: Level I=1, II=2, III=3, IV=4 entries.'
+        definition: 'Selection method (final rule, effective Feb 27, 2026) where registrations receive entries based on wage level: Level I=1, II=2, III=3, IV=4 entries.'
     }
 ]
 
@@ -246,7 +246,7 @@ export default function ResourcesPage() {
                 <div className="space-y-4 text-sm" style={{ color: 'var(--foreground-muted)' }}>
                     <p>
                         <strong style={{ color: 'var(--foreground)' }}>Policy Documents:</strong> Sourced from the
-                        Federal Register API. Includes proposed rules, final rules, and notices related
+                        Federal Register API. Includes proposed rules, final rules, presidential documents, and notices related
                         to H-1B, F-1, OPT, and STEM OPT. Updated daily.
                     </p>
                     <p>
@@ -314,7 +314,7 @@ export default function ResourcesPage() {
                         </h3>
                         <p className="text-sm" style={{ color: 'var(--foreground-muted)' }}>
                             H-1B regulations require specifying where the work will be performed. For
-                            remote/hybrid positions, this could be the employer's location or your
+                            remote/hybrid positions, this could be the employer&apos;s location or your
                             residence. The choice affects which prevailing wage applies. Consult with
                             your employer and immigration attorney to determine the correct approach.
                         </p>

@@ -1,21 +1,20 @@
 // src/components/PolicyCard.tsx
 'use client'
 
-import { ExternalLink, FileText, Calendar, Tag } from 'lucide-react'
+import { ExternalLink, FileText, Calendar } from 'lucide-react'
 
-interface PolicyCardProps {
+export interface Policy {
+    id: string
     title: string
-    type: 'RULE' | 'PRORULE' | 'NOTICE' | string
+    type: string
     status: string
     publicationDate: string
     effectiveDate: string | null
-    abstract: string | null
     officialUrl: string
     pdfUrl: string | null
     tags: string[]
     impactSummary: { bullets: string[] } | null
     fetchedAt: string
-    sourceUrl: string
 }
 
 export function PolicyCard({
@@ -24,19 +23,18 @@ export function PolicyCard({
     status,
     publicationDate,
     effectiveDate,
-    abstract,
     officialUrl,
     pdfUrl,
     tags,
     impactSummary,
-    fetchedAt,
-    sourceUrl
-}: PolicyCardProps) {
+    fetchedAt
+}: Omit<Policy, 'id'>) {
     const getBadgeClass = () => {
         switch (status) {
-            case 'proposed': return 'badge-proposed'
-            case 'final': return 'badge-final'
-            case 'notice': return 'badge-notice'
+            case 'proposed': return 'badge badge-proposed'
+            case 'final': return 'badge badge-final'
+            case 'notice':
+            case 'presidential': return 'badge badge-notice'
             default: return 'badge'
         }
     }
@@ -46,6 +44,7 @@ export function PolicyCard({
             case 'PRORULE': return 'Proposed Rule'
             case 'RULE': return 'Final Rule'
             case 'NOTICE': return 'Notice'
+            case 'PRESDOCU': return 'Presidential Document'
             default: return type
         }
     }

@@ -2,10 +2,10 @@
 // Wage & Role Strategy - SOC matching, wage comparison, selection simulator
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { WageLevelDisplay } from '@/components/WageLevelDisplay'
 import { SelectionSimulator } from '@/components/SelectionSimulator'
-import { Search, MapPin, Briefcase, AlertTriangle, CheckCircle, Info, BarChart3, Loader2, ChevronRight, ArrowDown } from 'lucide-react'
+import { Search, MapPin, Briefcase, AlertTriangle, CheckCircle, Info, BarChart3, Loader2, ArrowDown } from 'lucide-react'
 import { searchLocations, findLocation, type LocationInfo } from '@/lib/locations'
 
 type WorkArrangement = 'onsite' | 'hybrid' | 'remote'
@@ -71,10 +71,24 @@ export default function WageStrategyPage() {
 
   const needsLocationChoice = workArrangement === 'hybrid' || workArrangement === 'remote'
   const locationSuggestions = searchLocations(locationInput)
+  const hasLocation = Boolean(selectedLocation ?? findLocation(locationInput))
   const isAnalyzing = step === 'matching' || step === 'loading-wages'
 
+  // Example links on the dashboard fill in the form
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const title = params.get('title')
+    const location = params.get('location')
+    if (title) setJobTitle(title)
+    if (location) {
+      setLocationInput(location)
+      setSelectedLocation(findLocation(location))
+    }
+  }, [])
+
   async function handleAnalyze() {
-    if (!jobTitle) return
+    const loc = selectedLocation ?? findLocation(locationInput)
+    if (!jobTitle || !loc) return
 
     setSocMatches([])
     setWageData(null)
@@ -100,19 +114,12 @@ export default function WageStrategyPage() {
       }
 
       // Step 2: Resolve location
-      let loc = selectedLocation
-      if (!loc && locationInput) {
-        loc = findLocation(locationInput)
-      }
-      if (!loc) {
-        loc = findLocation('San Francisco, CA')
-      }
       setSelectedLocation(loc)
 
-      if (loc) {
+      if (matches.length > 0) {
         setStep('loading-wages')
 
-        const socCode = matches.length > 0 ? matches[0].socCode : ''
+        const socCode = matches[0].socCode
         const wageRes = await fetch(
           `/api/wages?socCode=${socCode}&areaCode=${loc.oewsAreaCode}&oewsAreaCode=${loc.oewsAreaCode}`
         )
@@ -130,12 +137,12 @@ export default function WageStrategyPage() {
   }
 
   async function handleSocSelect(match: SocMatch) {
+    const loc = selectedLocation ?? findLocation(locationInput)
+    if (!loc) return
+
     setSelectedSoc(match.socCode)
     setWageData(null)
     setStep('loading-wages')
-
-    const loc = selectedLocation || findLocation(locationInput) || findLocation('San Francisco, CA')
-    if (!loc) return
 
     try {
       const wageRes = await fetch(
@@ -217,7 +224,7 @@ export default function WageStrategyPage() {
               <div className="absolute z-10 w-full mt-1 bg-card border border-border rounded-lg shadow-lg max-h-48 overflow-y-auto">
                 {locationSuggestions.map(s => (
                   <button
-                    key={s.oewsAreaCode}
+                    key={s.city}
                     onClick={() => {
                       setSelectedLocation(s)
                       setLocationInput(s.displayName)
@@ -229,6 +236,13 @@ export default function WageStrategyPage() {
                   </button>
                 ))}
               </div>
+            )}
+            {!hasLocation && locationSuggestions.length === 0 && (
+              <p className="text-xs mt-1 text-muted-foreground">
+                {locationInput.length > 1
+                  ? 'No match. Try the nearest major city.'
+                  : 'Required. Wage levels depend on where you work.'}
+              </p>
             )}
             {selectedLocation && (
               <p className="text-xs mt-1 text-muted-foreground">
@@ -309,11 +323,11 @@ export default function WageStrategyPage() {
         {/* Analyze Button */}
         <button
           onClick={handleAnalyze}
-          disabled={!jobTitle || isAnalyzing || (needsLocationChoice && !areaOfEmployment)}
+          disabled={!jobTitle || !hasLocation || isAnalyzing || (needsLocationChoice && !areaOfEmployment)}
           className="btn-primary w-full py-3 flex items-center justify-center gap-2"
           style={{
-            opacity: !jobTitle || (needsLocationChoice && !areaOfEmployment) ? 0.5 : 1,
-            cursor: !jobTitle || isAnalyzing || (needsLocationChoice && !areaOfEmployment) ? 'not-allowed' : 'pointer'
+            opacity: !jobTitle || !hasLocation || (needsLocationChoice && !areaOfEmployment) ? 0.5 : 1,
+            cursor: !jobTitle || !hasLocation || isAnalyzing || (needsLocationChoice && !areaOfEmployment) ? 'not-allowed' : 'pointer'
           }}
         >
           {isAnalyzing ? (
@@ -402,7 +416,7 @@ export default function WageStrategyPage() {
               <div>
                 <h2 className="section-header mb-4">
                   <BarChart3 className="w-5 h-5" strokeWidth={1.5} />
-                  Wage Analysis — {socMatches.find(m => m.socCode === selectedSoc)?.title || 'Selected Role'}
+                  Wage Analysis — {socMatches.find(m => m.socCode === selectedSoc)?.title || 'Selected Role'}, {wageData.location.displayName}
                 </h2>
                 <WageLevelDisplay
                   oflc={{
@@ -425,8 +439,6 @@ export default function WageStrategyPage() {
                     sourceUrl: wageData.oews.sourceUrl,
                     ingestedAt: wageData.oews.ingestedAt || new Date().toISOString()
                   }}
-                  socCode={selectedSoc || wageData.socCode}
-                  location={wageData.location.displayName}
                 />
               </div>
             </>
@@ -469,7 +481,7 @@ export default function WageStrategyPage() {
             style={{ color: 'var(--foreground-subtle)', borderColor: 'var(--border)' }}
           >
             <p>
-              Wage data from DOL FLAG and BLS OEWS. Selection weights based on proposed rule effective Feb 27, 2026.
+              Wage data from DOL FLAG and BLS OEWS. Selection weights follow the DHS final rule effective Feb 27, 2026.
             </p>
             <p className="mt-1">
               <strong style={{ color: 'var(--foreground)' }}>Not legal advice.</strong> Consult an immigration attorney for guidance on your specific situation.
