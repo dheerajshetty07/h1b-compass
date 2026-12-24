@@ -12,7 +12,30 @@
 
 ![Wage Strategy comparing a $130,000 Data Analyst salary in New York with today's wage levels and the February 2027 estimate](./docs/screenshots/wage-strategy.png)
 
----
+## Executive Summary
+
+An H-1B worker's wage level decides how many entries they get in the lottery, from one at Level I to four at Level IV. On February 9, 2027, a new federal rule raises the pay needed for each level, so the same salary can land in a lower one.
+
+H1B Compass shows where a salary stands today and where it is likely to stand under the new rule. For example, $130,000 for a Data Analyst in New York is Level II today and an estimated Level I from February 9.
+
+| What it does | Details |
+|--------------|-----|
+| **Finds the right occupation** | Matches job titles using 526,718 certified H-1B filings. The accepted occupation ranks first in 96% of 105 test cases, up from 67% |
+| **Covers the whole country** | 449,440 official wage records across all 530 US wage areas |
+| **Estimates the 2027 change** | Applies the new rule to 186,841 government market wage records, and labels every estimate |
+| **Keeps up with policy** | Checks the Federal Register every day for H-1B, F-1 and OPT changes |
+
+All data comes from public government sources, and no account is needed.
+
+## Why It Was Built
+
+The information behind an H-1B decision is public, but it is scattered. New rules are published in the Federal Register, official wage levels come from the Department of Labor, market wages come from the Bureau of Labor Statistics, and lottery guidance comes from USCIS. Each site has its own format and terms, and none of them shows what a rule change means for one person's salary.
+
+H1B Compass brings these sources together in one place, so users can:
+
+- **Estimate** where their salary stands today and under the new rule
+- **Plan** their next steps, from F-1 to H-1B
+- **Stay updated** on the latest rules, deadlines and policy changes
 
 ## Features
 
@@ -119,39 +142,6 @@ A [final rule](https://www.federalregister.gov/d/2026-25225) moves the four wage
 
 Estimates are always labeled, left out when BLS has no data, and stop once the rule is in effect. The same method run on the current percentiles came within about 2% (Level I) and 4% (Level IV) of the official 2025-26 wages in a typical case, but 5% of cases were 14% or more too low.
 
-## Quick Start
-
-### Prerequisites
-
-- Node.js 24
-- npm
-- PostgreSQL database (Neon, Supabase, or similar)
-
-### Installation
-
-```bash
-# Clone the repository
-git clone https://github.com/dheerajshetty07/h1b-compass.git
-cd h1b-compass
-
-# Install dependencies
-npm install
-
-# Set up environment variables
-# Copy .env.example to .env and set your DATABASE_URL
-
-# Set up the database
-npx prisma db push
-
-# Seed the database (see Data Sources below)
-npm run seed
-
-# Start the development server
-npm run dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) in your browser.
-
 ## Data Sources
 
 All data comes from free, public government sources. No API keys required.
@@ -163,33 +153,6 @@ All data comes from free, public government sources. No API keys required.
 | BLS OEWS | ZIP download | <https://www.bls.gov/oes/tables.htm> |
 | O*NET Database | ZIP download | <https://www.onetcenter.org/database.html> |
 | DOL H-1B filings (LCA disclosure data) | XLSX download | <https://www.dol.gov/agencies/eta/foreign-labor/performance> |
-
-### Seeding Data
-
-Place the downloaded files in the following directories, then run `npm run seed`:
-
-```
-data/
-  onet/    -- O*NET text database ZIP (e.g., db_31_1_text.zip)
-  lca/     -- H-1B filing data (e.g., LCA_Disclosure_Data_FY2026_Q1.xlsx)
-  oflc/    -- OFLC Wage ZIP (e.g., OFLC_Wages_2026-27.zip)
-  oews/    -- OEWS metro and nonmetro ZIP (e.g., oesm24ma.zip)
-```
-
-## Available Scripts
-
-| Command | Description |
-|---------|-------------|
-| `npm run dev` | Start development server |
-| `npm run build` | Production build |
-| `npm run start` | Start production server |
-| `npm run seed` | Load all datasets |
-| `npm run seed -- policies oflc` | Load only the named datasets (`policies`, `oflc`, `oews`) |
-| `npm run build:titles` | Rebuild the job title index from `data/onet` and `data/lca` |
-| `npm run build:areas` | Rebuild the list of wage areas from `data/oflc` |
-| `npm test` | Run tests |
-| `npm run lint` | Run ESLint |
-| `npm run typecheck` | Check types |
 
 ## Project Structure
 
@@ -221,33 +184,6 @@ h1b-compass/
 
 - [Handoff](./docs/HANDOFF.md): current state, open items and how to work on the project
 - [Technical reference](./docs/TECHNICAL_REFERENCE.md): API responses, database schema and yearly upkeep
-
-## Deployment
-
-### Vercel (Recommended)
-
-1. Connect your GitHub repo to Vercel
-2. Set up a managed PostgreSQL (Neon, Supabase, or PlanetScale)
-3. Add `DATABASE_URL` to Vercel environment variables
-4. Create the tables and load the data: `DATABASE_URL="your-url" npx prisma db push`, then `DATABASE_URL="your-url" npm run seed`
-5. Deploy -- Vercel auto-detects Next.js. The build reads policies from the database, so it needs step 4 first
-
-### Auto-Refresh
-
-The app includes a `/api/refresh` endpoint with Vercel Cron configured to run daily at noon UTC. Vercel sends `CRON_SECRET` with each call. Documents are updated in place, so a failed run never empties the feed.
-
-The Dashboard, Policy Radar and Data status are served as saved pages with the policies already in them. A successful refresh marks them out of date, and visitors keep getting the saved copy until the new one is ready, even if the database is down.
-
-### Environment Variables
-
-| Variable | Description | Required |
-|----------|-------------|----------|
-| `DATABASE_URL` | PostgreSQL connection string | Yes |
-| `CRON_SECRET` | Protects `/api/refresh`. Without it, the daily refresh stays disabled | Yes, in production |
-
-```
-DATABASE_URL="postgresql://user:password@host/database?sslmode=require"
-```
 
 ## API Reference
 

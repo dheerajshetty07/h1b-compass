@@ -1,6 +1,6 @@
 # H1B Compass: technical reference
 
-The [README](../README.md) covers features, setup and deployment. This file covers what a maintainer needs after that.
+The [README](../README.md) covers features, and [setup and deployment](./SETUP.md) covers installation. This file covers what a maintainer needs after that.
 
 ## How a page gets its data
 
