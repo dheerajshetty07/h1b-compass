@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
+import { KeyDates } from '@/components/KeyDates'
 import { PolicyRadar } from '@/components/PolicyRadar'
 import { loadPolicies, loadPoliciesUpdatedAt } from '@/lib/policy/load'
+import { keyDates } from '@/lib/policy/timeline'
 
 export const metadata: Metadata = {
   title: 'Policy Radar - H1B Compass',
@@ -12,5 +14,12 @@ export const revalidate = 3600
 
 export default async function PolicyRadarPage() {
   const [policies, lastUpdated] = await Promise.all([loadPolicies(), loadPoliciesUpdatedAt()])
-  return <PolicyRadar policies={policies} lastUpdated={lastUpdated} />
+  const { upcoming, recent } = keyDates(policies, new Date())
+  return (
+    <PolicyRadar
+      policies={policies}
+      lastUpdated={lastUpdated}
+      timeline={<KeyDates upcoming={upcoming} recent={recent.slice(0, 4)} />}
+    />
+  )
 }

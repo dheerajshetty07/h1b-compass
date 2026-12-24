@@ -11,10 +11,11 @@
 
 ## Features
 
-- **Policy Radar** -- Daily tracking of Federal Register documents related to H-1B, F-1, OPT, and STEM OPT. Auto-refreshes daily via Vercel Cron.
-- **Wage Strategy** -- Title-first SOC code matching, OFLC prevailing wage lookup, BLS OEWS market wage comparison, and selection weight simulator
-- **Selection Simulator** -- Visualizes the wage-based H-1B selection weight system (effective Feb 27, 2026)
-- **Resource Library** -- Curated official government links, key definitions, and FAQs
+- **Wage Strategy** -- Enter a job title, place and salary to see your wage level today and an estimate under the rule that takes effect February 9, 2027. Covers all 530 US wage areas, and every comparison has a link you can share
+- **Policy Radar** -- Federal Register documents about H-1B, F-1, OPT and STEM OPT, checked daily, with a timeline of effective dates and comment deadlines
+- **Checklists** -- Steps for each stage from F-1 to H-1B, saved in your browser
+- **Resources** -- Plain-language definitions, common questions and official links
+- Works on phones, by keyboard, and in light or dark mode
 
 ## Tech Stack
 
@@ -31,21 +32,22 @@
 
 flowchart TD
     subgraph Client["Browser: Next.js App Router UI"]
-        DASH["Dashboard<br/>latest policies, stage checklist"]
-        RADAR["Policy Radar<br/>filters + search"]
-        WAGE["Wage Strategy<br/>job title, metro, work arrangement"]
-        RES["Resource Library<br/>official links, definitions, FAQs"]
+        DASH["Dashboard<br/>example wages, key dates, checklist"]
+        RADAR["Policy Radar<br/>timeline, filters, search"]
+        WAGE["Wage Strategy<br/>job title, place, salary"]
+        RES["Resources<br/>definitions, questions, links"]
     end
 
     subgraph Server["Vercel: Next.js API routes"]
         API_POL["GET /api/policies"]
         API_SOC["POST /api/soc-match"]
+        API_CMP["GET /api/wages/compare"]
         API_WAGE["GET /api/wages"]
         API_SIM["POST /api/simulate"]
         API_REF["GET /api/refresh"]
     end
 
-    LIB["Business logic (src/lib)<br/>soc · selection-simulator · locations"]
+    LIB["Business logic (src/lib)<br/>soc · wages · policy · areas"]
     INDEX["title-index.json<br/>job titles and occupation codes"]
     PRISMA["Prisma ORM (db.ts)"]
 
@@ -64,10 +66,9 @@ flowchart TD
 
     DASH & RADAR -->|"saved pages, renewed after each refresh"| PRISMA
     WAGE -->|"1. match job title"| API_SOC
-    WAGE -->|"2. prevailing + market wages"| API_WAGE
-    WAGE -->|"3. selection weight"| API_SIM
+    WAGE -->|"2. levels today + estimate"| API_CMP
 
-    API_POL & API_SOC & API_WAGE & API_SIM & API_REF --> LIB
+    API_POL & API_SOC & API_CMP & API_WAGE & API_SIM & API_REF --> LIB
     LIB --> PRISMA --> DB
 
     CRON -->|"triggers"| API_REF
@@ -98,6 +99,16 @@ If nothing is close enough, it says so. Seniority words are ignored because they
 The second figure has a natural limit: within Q4, the most common code for a title covers only about 68% of its filings. `npm test` fails if the first figure drops below 95%.
 
 The index holds only job titles with at least 5 filings, occupation codes and counts. It contains no employer or personal data.
+
+## How the February 2027 estimate works
+
+A [final rule](https://www.federalregister.gov/d/2026-25225) moves the four wage levels to about the 34th, 52nd, 70th and 88th percentiles. The Department of Labor has not published the new wages yet, so the app estimates them:
+
+1. Take the BLS wage percentiles (10th, 25th, 50th, 75th, 90th) for the same job and area.
+2. Read the new percentiles between those points in a straight line.
+3. If the result is below today's official wage, show today's wage as a minimum.
+
+Estimates are always labeled, left out when BLS has no data, and stop once the rule is in effect. The same method run on the current percentiles came within about 2% (Level I) and 4% (Level IV) of the official 2025-26 wages in a typical case, but 5% of cases were 14% or more too low.
 
 ## Quick Start
 
@@ -153,7 +164,7 @@ data/
   onet/    -- O*NET text database ZIP (e.g., db_31_1_text.zip)
   lca/     -- H-1B filing data (e.g., LCA_Disclosure_Data_FY2026_Q1.xlsx)
   oflc/    -- OFLC Wage ZIP (e.g., OFLC_Wages_2026-27.zip)
-  oews/    -- OEWS MSA ZIP (e.g., oesm24ma.zip)
+  oews/    -- OEWS metro and nonmetro ZIP (e.g., oesm24ma.zip)
 ```
 
 ## Available Scripts
@@ -166,6 +177,7 @@ data/
 | `npm run seed` | Load all datasets |
 | `npm run seed -- policies oflc` | Load only the named datasets (`policies`, `oflc`, `oews`) |
 | `npm run build:titles` | Rebuild the job title index from `data/onet` and `data/lca` |
+| `npm run build:areas` | Rebuild the list of wage areas from `data/oflc` |
 | `npm test` | Run tests |
 | `npm run lint` | Run ESLint |
 
@@ -178,18 +190,22 @@ h1b-compass/
       api/                # API routes
         policies/         # GET - Query Federal Register documents
         wages/            # GET - Lookup OFLC + OEWS wages
+          compare/        # GET - Levels today and estimated for several occupations
         soc-match/        # POST/GET - SOC code matching
         simulate/         # POST - Selection weight simulation
         refresh/          # GET/POST - Daily refresh (secured)
         status/           # GET - Data freshness
       policy-radar/       # Policy tracking page
       wage-strategy/      # Wage analysis page
-      resources/          # Resource library page
+      resources/          # Definitions, questions, links
     components/           # React components
+    data/                 # Job title index and wage areas
     lib/                  # Shared libraries
       ingest/             # Data ingestion modules (OFLC, OEWS, Federal Register)
       soc/                # Job title matching
-      locations.ts        # US metro area lookup
+      wages/              # Wage levels and estimates
+      policy/             # Policy loading, filters, timeline
+      areas.ts            # Wage area search
       selection-simulator.ts  # Selection weight calculations
   prisma/                 # Database schema
   scripts/                # Seed and utility scripts
@@ -231,6 +247,7 @@ DATABASE_URL="postgresql://user:password@host/database?sslmode=require"
 |----------|--------|-------------|
 | `/api/policies` | GET | Query Federal Register documents with filters |
 | `/api/wages` | GET | Lookup OFLC prevailing wages + BLS OEWS market wages |
+| `/api/wages/compare` | GET | Wage levels today and estimated (`?soc=15-1252,15-2051&area=35620`, up to 10 codes) |
 | `/api/soc-match` | GET, POST | Match a job title (`?q=` or `{ "jobTitle" }`) to SOC codes, with evidence |
 | `/api/simulate` | POST | Simulate H-1B selection weight based on salary |
 | `/api/refresh` | GET, POST | Refresh Federal Register data (needs the `CRON_SECRET` bearer token) |

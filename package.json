@@ -10,6 +10,7 @@
     "test": "tsx --test tests/*.test.ts",
     "seed": "tsx scripts/seed.ts",
     "build:titles": "tsx scripts/build-title-index.ts",
+    "build:areas": "tsx scripts/build-areas.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

@@ -1,8 +1,10 @@
-// src/app/resources/page.tsx
 // Resource Library - Curated links, definitions, disclaimers
-'use client'
+import type { Metadata } from 'next'
 
-import { ExternalLink, BookOpen, FileText, HelpCircle, AlertTriangle, Link as LinkIcon } from 'lucide-react'
+export const metadata: Metadata = {
+    title: 'Resources - H1B Compass',
+    description: 'H-1B terms in plain language, common questions, data sources and official government links.',
+}
 
 const OFFICIAL_LINKS = [
     {
@@ -30,7 +32,7 @@ const OFFICIAL_LINKS = [
             },
             {
                 title: 'STEM OPT Extension',
-                url: 'https://www.uscis.gov/working-in-the-united-states/students-and-exchange-visitors/stem-opt-extension',
+                url: 'https://www.uscis.gov/working-in-the-united-states/students-and-exchange-visitors/optional-practical-training-extension-for-stem-students-stem-opt',
                 description: '24-month STEM OPT extension requirements'
             }
         ]
@@ -42,11 +44,6 @@ const OFFICIAL_LINKS = [
                 title: 'FLAG Prevailing Wage Data',
                 url: 'https://flag.dol.gov/wage-data/wage-data-downloads',
                 description: 'Official wage data for LCA filings'
-            },
-            {
-                title: 'Wage Data Downloads',
-                url: 'https://flag.dol.gov/wage-data/wage-data-downloads',
-                description: 'Download prevailing wage datasets'
             },
             {
                 title: 'LCA Online Filing',
@@ -118,7 +115,7 @@ const DEFINITIONS = [
     },
     {
         term: 'SOC Code',
-        definition: 'Standard Occupational Classification code - a 6-digit code that categorizes occupations for statistical purposes. Used for wage determinations.'
+        definition: 'Standard Occupational Classification code: a 6-digit code that categorizes occupations for statistical purposes. Used for wage determinations.'
     },
     {
         term: 'O*NET-SOC Code',
@@ -134,7 +131,7 @@ const DEFINITIONS = [
     },
     {
         term: 'Cap-Subject H-1B',
-        definition: 'H-1B petitions subject to the annual numerical limits (65,000 + 20,000 for U.S. advanced degree holders). Subject to lottery selection.'
+        definition: 'H-1B petitions subject to the annual numerical limits (65,000 + 20,000 for U.S. advanced degree holders). Selected by lottery.'
     },
     {
         term: 'Wage-Based Selection',
@@ -142,185 +139,105 @@ const DEFINITIONS = [
     }
 ]
 
+const QUESTIONS = [
+    {
+        question: 'What does the selection weight mean?',
+        answer: 'Each H-1B registration gets entries in the lottery based on its wage level: Level I gets 1, Level II gets 2, Level III gets 3 and Level IV gets 4. More entries raise your weight, but this is not a guarantee or a probability. The rule took effect on February 27, 2026.'
+    },
+    {
+        question: 'Why do prevailing wages and market wages differ?',
+        answer: 'Prevailing wages (OFLC) are minimums the Department of Labor sets for visa programs. Market wages (BLS OEWS) show what employers actually pay. Only prevailing wages count for an LCA.'
+    },
+    {
+        question: 'Which location applies to remote work?',
+        answer: 'The place where the work is done, which is usually your home if you work remotely. That location decides which prevailing wage applies. Confirm it with your employer and an immigration attorney.'
+    },
+    {
+        question: 'How are the February 2027 wages estimated?',
+        answer: 'We apply the new rule’s percentiles (34th, 52nd, 70th and 88th) to BLS wages for the same job and area, reading between the published percentiles in a straight line. When that lands below today’s official wage, we show today’s wage as a minimum. The Department of Labor sets the real numbers.'
+    }
+]
+
+const DATA_SOURCES = [
+    { term: 'Policy documents', definition: 'Federal Register API. Proposed and final rules, presidential documents and notices about H-1B, F-1, OPT and STEM OPT, checked daily.' },
+    { term: 'Prevailing wages (OFLC)', definition: 'Department of Labor FLAG downloads. These are the levels used for H-1B filings, replaced when a new wage year is published.' },
+    { term: 'Market wages (BLS OEWS)', definition: 'Occupational Employment and Wage Statistics, for context only and not for LCA filings.' },
+    { term: 'Occupations', definition: 'Job titles from Department of Labor H-1B filings and the O*NET 31.1 database (CC BY 4.0).' },
+]
+
+function Definitions({ items }: { items: { term: string; definition: string }[] }) {
+    return (
+        <dl className="grid gap-x-12 md:grid-cols-2">
+            {items.map(({ term, definition }) => (
+                <div key={term} className="border-t border-line py-5">
+                    <dt className="font-bold">{term}</dt>
+                    <dd className="mt-1 max-w-[66ch]">{definition}</dd>
+                </div>
+            ))}
+        </dl>
+    )
+}
+
 export default function ResourcesPage() {
     return (
-        <div className="space-y-8 px-4">
-            {/* Header */}
+        <div className="space-y-14">
             <div>
-                <h1 className="section-header text-2xl sm:text-3xl mb-2">
-                    <BookOpen className="w-6 h-6 sm:w-8 sm:h-8" strokeWidth={1.5} />
-                    Resource Library
-                </h1>
-                <p className="text-sm sm:text-base text-muted-foreground">
-                    Official government resources, key definitions, and frequently asked questions.
+                <h1>Resources</h1>
+                <p className="mt-3 max-w-[60ch] text-lg">
+                    H-1B terms in plain language, common questions, and links to the official sources.
                 </p>
-            </div>
-
-            {/* Legal Disclaimer */}
-            <div className="disclaimer-box">
-                <div className="flex items-start gap-3">
-                    <AlertTriangle className="w-5 h-5 flex-shrink-0 mt-0.5" strokeWidth={2} />
-                    <div>
-                        <p className="font-semibold mb-2">Important Disclaimer</p>
-                        <p className="text-sm leading-relaxed opacity-90">
-                            H1B Compass is an informational tool only. It does not provide legal advice
-                            and should not be relied upon as such. Immigration law is complex and constantly
-                            changing. Always consult a qualified immigration attorney for guidance on your
-                            specific situation. Verify all information with official government sources before
-                            making any decisions.
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            {/* Key Definitions */}
-            <div className="card">
-                <h2 className="section-header mb-6">
-                    <BookOpen className="w-5 h-5" strokeWidth={1.5} />
-                    Key Definitions
-                </h2>
-
-                <div className="grid md:grid-cols-2 gap-4">
-                    {DEFINITIONS.map((item, i) => (
-                        <div
-                            key={i}
-                            className="p-4 rounded-xl border"
-                            style={{
-                                background: 'var(--secondary)',
-                                borderColor: 'var(--border)'
-                            }}
-                        >
-                            <h3 className="font-semibold mb-2" style={{ color: 'var(--foreground)' }}>{item.term}</h3>
-                            <p className="text-sm leading-relaxed" style={{ color: 'var(--foreground-muted)' }}>{item.definition}</p>
-                        </div>
+                <nav aria-label="On this page" className="mt-4 flex flex-wrap gap-x-6">
+                    {[['#terms', 'Terms'], ['#questions', 'Questions'], ['#links', 'Official links'], ['#data', 'Our data']].map(([href, label]) => (
+                        <a key={href} href={href} className="link py-2 font-semibold">{label}</a>
                     ))}
-                </div>
+                </nav>
             </div>
 
-            {/* Official Links */}
-            <div>
-                <h2 className="section-header mb-6">
-                    <LinkIcon className="w-5 h-5" strokeWidth={1.5} />
-                    Official Government Sources
-                </h2>
+            <section aria-labelledby="terms">
+                <h2 id="terms" className="mb-4 scroll-mt-6">Terms</h2>
+                <Definitions items={DEFINITIONS} />
+            </section>
 
-                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {OFFICIAL_LINKS.map(category => (
-                        <div key={category.category} className="card">
-                            <h3 className="font-semibold mb-4" style={{ color: 'var(--foreground)' }}>{category.category}</h3>
-                            <div className="space-y-3">
-                                {category.links.map(link => (
-                                    <a
-                                        key={link.url}
-                                        href={link.url}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="block p-3 rounded-lg transition-colors group"
-                                        style={{
-                                            background: 'var(--secondary)',
-                                            border: '1px solid var(--border)'
-                                        }}
-                                    >
-                                        <div className="flex items-center justify-between mb-1">
-                                            <span className="text-sm font-medium" style={{ color: 'var(--foreground)' }}>
-                                                {link.title}
-                                            </span>
-                                            <ExternalLink className="w-3.5 h-3.5" style={{ color: 'var(--foreground-subtle)' }} strokeWidth={2} />
-                                        </div>
-                                        <p className="text-xs" style={{ color: 'var(--foreground-subtle)' }}>{link.description}</p>
-                                    </a>
+            <section aria-labelledby="questions">
+                <h2 id="questions" className="mb-4 scroll-mt-6">Questions</h2>
+                {QUESTIONS.map(({ question, answer }) => (
+                    <details key={question} className="border-t border-line py-4">
+                        <summary className="py-1 font-bold">{question}</summary>
+                        <p className="mt-2 max-w-[70ch] pl-4">{answer}</p>
+                    </details>
+                ))}
+            </section>
+
+            <section aria-labelledby="links">
+                <h2 id="links" className="mb-4 scroll-mt-6">Official links</h2>
+                <div className="grid gap-x-12 gap-y-8 border-t border-line pt-5 md:grid-cols-2 lg:grid-cols-3">
+                    {OFFICIAL_LINKS.map(({ category, links }) => (
+                        <div key={category}>
+                            <h3 className="mb-2">{category}</h3>
+                            <ul className="space-y-3">
+                                {links.map(({ url, title, description }) => (
+                                    <li key={url}>
+                                        <a className="link" href={url} target="_blank" rel="noopener noreferrer">{title}</a>
+                                        <span className="block text-sm text-mute">{description}</span>
+                                    </li>
                                 ))}
-                            </div>
+                            </ul>
                         </div>
                     ))}
                 </div>
-            </div>
+            </section>
 
-            {/* Data Sources */}
-            <div className="card">
-                <h2 className="section-header mb-4">
-                    <FileText className="w-5 h-5" strokeWidth={1.5} />
-                    About Our Data
-                </h2>
+            <section aria-labelledby="data">
+                <h2 id="data" className="mb-4 scroll-mt-6">Our data</h2>
+                <Definitions items={DATA_SOURCES} />
+            </section>
 
-                <div className="space-y-4 text-sm" style={{ color: 'var(--foreground-muted)' }}>
-                    <p>
-                        <strong style={{ color: 'var(--foreground)' }}>Policy Documents:</strong> Sourced from the
-                        Federal Register API. Includes proposed rules, final rules, presidential documents, and notices related
-                        to H-1B, F-1, OPT, and STEM OPT. Updated daily.
-                    </p>
-                    <p>
-                        <strong style={{ color: 'var(--foreground)' }}>Prevailing Wages (OFLC):</strong> Official DOL
-                        prevailing wage data from FLAG downloads. These are the wage levels used for
-                        H-1B LCA filings. Updated when new wage year data is published.
-                    </p>
-                    <p>
-                        <strong style={{ color: 'var(--foreground)' }}>Market Wages (BLS OEWS):</strong> Bureau of
-                        Labor Statistics Occupational Employment and Wage Statistics. Provides market
-                        context only—NOT for LCA filings. Updated with each annual May OEWS release.
-                    </p>
-                    <p>
-                        <strong style={{ color: 'var(--foreground)' }}>Occupation Data (O*NET):</strong> O*NET database
-                        for SOC code mapping and occupation information. Licensed under CC BY 4.0.
-                    </p>
-                </div>
-            </div>
-
-            {/* FAQ */}
-            <div className="card">
-                <h2 className="section-header mb-6">
-                    <HelpCircle className="w-5 h-5" strokeWidth={1.5} />
-                    Frequently Asked Questions
-                </h2>
-
-                <div className="space-y-4">
-                    <div
-                        className="p-4 rounded-xl"
-                        style={{ background: 'var(--secondary)' }}
-                    >
-                        <h3 className="font-medium mb-2" style={{ color: 'var(--foreground)' }}>
-                            What does the selection weight mean?
-                        </h3>
-                        <p className="text-sm" style={{ color: 'var(--foreground-muted)' }}>
-                            Under the wage-based selection rule (effective Feb 27, 2026), each H-1B
-                            registration receives entries in the selection pool based on wage level:
-                            Level I gets 1 entry, Level II gets 2, Level III gets 3, and Level IV gets 4.
-                            More entries = higher relative weight in the selection, but this is NOT a
-                            guarantee or probability calculation.
-                        </p>
-                    </div>
-
-                    <div
-                        className="p-4 rounded-xl"
-                        style={{ background: 'var(--secondary)' }}
-                    >
-                        <h3 className="font-medium mb-2" style={{ color: 'var(--foreground)' }}>
-                            Why do OFLC and OEWS wages differ?
-                        </h3>
-                        <p className="text-sm" style={{ color: 'var(--foreground-muted)' }}>
-                            OFLC prevailing wages are regulatory thresholds set by DOL specifically for
-                            visa programs. OEWS wages are BLS market statistics showing what employers
-                            actually pay. OFLC wages use a different methodology and are often lower than
-                            market rates. Only OFLC wages are valid for LCA filings.
-                        </p>
-                    </div>
-
-                    <div
-                        className="p-4 rounded-xl"
-                        style={{ background: 'var(--secondary)' }}
-                    >
-                        <h3 className="font-medium mb-2" style={{ color: 'var(--foreground)' }}>
-                            Why do I need to specify area of employment for remote work?
-                        </h3>
-                        <p className="text-sm" style={{ color: 'var(--foreground-muted)' }}>
-                            H-1B regulations require specifying where the work will be performed. For
-                            remote/hybrid positions, this could be the employer&apos;s location or your
-                            residence. The choice affects which prevailing wage applies. Consult with
-                            your employer and immigration attorney to determine the correct approach.
-                        </p>
-                    </div>
-                </div>
-            </div>
+            <section aria-labelledby="disclaimer" className="bg-soft p-6">
+                <h2 id="disclaimer">This is information, not legal advice</h2>
+                <p className="mt-2 max-w-[75ch]">
+                    Immigration law is complex and changes often. Check anything important against the official sources, and ask a qualified immigration attorney about your own situation.
+                </p>
+            </section>
         </div>
     )
 }
