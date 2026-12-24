@@ -8,8 +8,7 @@ import path from 'path'
 import fs from 'fs'
 import AdmZip from 'adm-zip'
 import * as XLSX from 'xlsx'
-
-const DATA_DIR = path.join(process.cwd(), 'data', 'oews')
+import { oewsAreaType, parseOewsAnnual } from './normalize'
 
 // Parse OEWS ZIP file (contains XLSX files)
 export async function parseOewsZip(zipPath: string): Promise<{
@@ -54,7 +53,7 @@ export async function parseOewsZip(zipPath: string): Promise<{
   console.log(`Found ${rows.length} rows in MSA data`)
 
   // Detect year from filename (e.g., MSA_M2024_dl.xlsx -> 2024)
-  const yearMatch = zipPath.match(/m(\d{4})/i) || msaEntry.entryName.match(/m(\d{4})/i)
+  const yearMatch = path.basename(zipPath).match(/m(\d{4})/i) || msaEntry.entryName.match(/m(\d{4})/i)
   const year = yearMatch ? parseInt(yearMatch[1]) : new Date().getFullYear()
 
   // Filter to detailed occupations only (O_GROUP = 'detailed')
@@ -73,34 +72,24 @@ export async function parseOewsZip(zipPath: string): Promise<{
     const areaTitle = String(row['AREA_TITLE'] || '').trim()
     const areaType = String(row['AREA_TYPE'] || '').trim()
 
-    // OEWS AREA_TYPE codes: 1=National, 2=State, 3=MSA, 4=Nonmetropolitan, 5=BLS-defined
-    const areaTypeLabel = areaType === '3' ? 'msa' : areaType === '4' ? 'nonmetro' : areaType === '2' ? 'state' : 'unknown'
-
-    // Parse percentiles - "#" means suppressed data
-    const parseNum = (val: unknown): number | null => {
-      const s = String(val || '').trim()
-      if (s === '#' || s === '' || s === '(X)') return null
-      const n = parseFloat(s)
-      return isNaN(n) ? null : n
-    }
-
     return {
       socCode,
       socTitle: String(row['OCC_TITLE'] || '').trim(),
       areaCode,
       areaTitle,
-      areaType: areaTypeLabel,
+      areaType: oewsAreaType(areaType),
       year,
-      mean: parseNum(row['A_MEAN']),
-      p10: parseNum(row['A_PCT10']),
-      p25: parseNum(row['A_PCT25']),
-      p50: parseNum(row['A_MEDIAN']),
-      p75: parseNum(row['A_PCT75']),
-      p90: parseNum(row['A_PCT90']),
-      employment: parseNum(row['TOT_EMP'])
+      mean: parseOewsAnnual(row['A_MEAN']),
+      p10: parseOewsAnnual(row['A_PCT10']),
+      p25: parseOewsAnnual(row['A_PCT25']),
+      p50: parseOewsAnnual(row['A_MEDIAN']),
+      p75: parseOewsAnnual(row['A_PCT75']),
+      p90: parseOewsAnnual(row['A_PCT90']),
+      employment: parseOewsAnnual(row['TOT_EMP'])
     }
   })
 
+  if (wages.length === 0) throw new Error('The file contained no wage rows')
   return { wages, year }
 }
 
@@ -123,41 +112,16 @@ export async function ingestOewsWages(filePath: string): Promise<{
     const { wages, year } = await parseOewsZip(filePath)
     console.log(`Parsed ${wages.length} OEWS wage records for year ${year}`)
 
-    // Clear existing OEWS data
-    await prisma.wagesOews.deleteMany({})
-
-    // Insert using createMany for speed (single SQL INSERT with multiple VALUES)
+    // Swap old for new in one transaction, so a failed import keeps the old data
     const BATCH_SIZE = 5000
-    let upsertCount = 0
-
-    for (let i = 0; i < wages.length; i += BATCH_SIZE) {
-      const batch = wages.slice(i, i + BATCH_SIZE)
-
-      await prisma.wagesOews.createMany({
-        data: batch.map(w => ({
-          socCode: w.socCode,
-          socTitle: w.socTitle,
-          areaCode: w.areaCode,
-          areaTitle: w.areaTitle,
-          areaType: w.areaType,
-          year: w.year,
-          mean: w.mean,
-          p10: w.p10,
-          p25: w.p25,
-          p50: w.p50,
-          p75: w.p75,
-          p90: w.p90,
-          employment: w.employment,
-          sourceUrl: 'https://www.bls.gov/oes/tables.htm',
-          ingestedAt: new Date()
-        }))
-      })
-
-      upsertCount += batch.length
-      if (upsertCount % 50000 === 0) {
-        console.log(`Processed ${upsertCount}/${wages.length} wage records`)
+    await prisma.$transaction(async tx => {
+      await tx.wagesOews.deleteMany({})
+      for (let i = 0; i < wages.length; i += BATCH_SIZE) {
+        const batch = wages.slice(i, i + BATCH_SIZE)
+        await tx.wagesOews.createMany({ data: batch.map(w => ({ ...w, ingestRunId: ingestRun.id })) })
+        if (i % 50000 === 0) console.log(`Inserted ${i + batch.length}/${wages.length} wage records`)
       }
-    }
+    }, { maxWait: 10_000, timeout: 20 * 60_000 })
 
     // Update refresh log
     await prisma.dataRefreshLog.upsert({
@@ -182,12 +146,12 @@ export async function ingestOewsWages(filePath: string): Promise<{
       data: {
         status: 'success',
         completedAt: new Date(),
-        recordCount: upsertCount,
+        recordCount: wages.length,
         version: year.toString()
       }
     })
 
-    return { success: true, recordCount: upsertCount, ingestRunId: ingestRun.id, year }
+    return { success: true, recordCount: wages.length, ingestRunId: ingestRun.id, year }
 
   } catch (error) {
     const errorMsg = error instanceof Error ? error.message : 'Unknown error'

@@ -4,53 +4,10 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
+import { buildPolicyQuery } from '@/lib/policy/query'
 
 export async function GET(request: NextRequest) {
-    const searchParams = request.nextUrl.searchParams
-
-    // Parse query parameters
-    const type = searchParams.get('type') // RULE | PRORULE | NOTICE
-    const status = searchParams.get('status') // proposed | final | notice
-    const tags = searchParams.get('tags')?.split(',').filter(Boolean)
-    const dateFrom = searchParams.get('dateFrom')
-    const dateTo = searchParams.get('dateTo')
-    const page = parseInt(searchParams.get('page') || '1')
-    const limit = Math.min(parseInt(searchParams.get('limit') || '20'), 50)
-    const search = searchParams.get('search')
-
-    // Build where clause
-    const where: Record<string, unknown> = {}
-
-    if (search) {
-        where.OR = [
-            { title: { contains: search } },
-            { abstract: { contains: search } }
-        ]
-    }
-
-    if (type && type !== 'all') {
-        where.type = type
-    }
-
-    if (status) {
-        where.status = status
-    }
-
-    if (tags && tags.length > 0) {
-        where.OR = tags.map(tag => ({
-            tags: { contains: tag }
-        }))
-    }
-
-    if (dateFrom || dateTo) {
-        where.publicationDate = {}
-        if (dateFrom) {
-            (where.publicationDate as Record<string, Date>).gte = new Date(dateFrom)
-        }
-        if (dateTo) {
-            (where.publicationDate as Record<string, Date>).lte = new Date(dateTo)
-        }
-    }
+    const { where, page, limit } = buildPolicyQuery(request.nextUrl.searchParams)
 
     try {
         // Get policies with pagination

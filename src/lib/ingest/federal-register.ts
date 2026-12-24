@@ -1,316 +1,164 @@
 // src/lib/ingest/federal-register.ts
-// Federal Register API client with caching and pagination
+// Federal Register API client: search, filter for relevance, upsert.
 // Source: https://www.federalregister.gov/developers/documentation/api/v1
 
+import type { Prisma } from '@prisma/client'
 import { prisma } from '../db'
+import { generateTags, impactBullets, isRelevant, normalizeType, statusForType } from '../policy/classify'
 
+const DATASET = 'federal_register'
 const FR_API_BASE = 'https://www.federalregister.gov/api/v1'
+const EARLIEST_DATE = '2016-01-01'
+const MAX_PAGES = 5
+const MAX_ATTEMPTS = 3
 
-// Cache TTL in milliseconds (6 hours)
-const CACHE_TTL = 6 * 60 * 60 * 1000
+// The API does not treat "A OR B OR C" as alternatives, so run one search per phrase.
+const SEARCH_TERMS = [
+    '"H-1B"',
+    '"optional practical training"',
+    '"F-1" nonimmigrant students',
+    '"specialty occupation"',
+    '"prevailing wage" "permanent labor certification"',
+]
+const DOCUMENT_TYPES = ['RULE', 'PRORULE', 'PRESDOCU', 'NOTICE']
+const FIELDS = [
+    'document_number', 'title', 'type', 'abstract', 'publication_date', 'effective_on',
+    'comments_close_on', 'html_url', 'pdf_url', 'agencies',
+]
 
-interface FRAgency {
-    name: string
-    raw_name: string
-    slug: string
-}
-
-interface FRDocument {
+export interface FRDocument {
     document_number: string
     title: string
-    type: 'RULE' | 'PRORULE' | 'NOTICE'
+    type: string
     abstract: string | null
     publication_date: string
     effective_on: string | null
+    comments_close_on: string | null
     html_url: string
     pdf_url: string | null
-    agencies: FRAgency[]
+    agencies: { name?: string; raw_name?: string }[]
 }
 
 interface FRApiResponse {
-    count: number
-    results: FRDocument[]
-    next_page_url: string | null
+    results?: FRDocument[]
+    next_page_url?: string | null
 }
 
-// Keywords for auto-tagging
-const TAG_KEYWORDS: Record<string, string[]> = {
-    h1b: ['h-1b', 'h1b', 'h 1b', 'specialty occupation'],
-    f1: ['f-1', 'f1', 'f 1'],
-    opt: ['opt', 'optional practical training', 'employment authorization'],
-    stem_opt: ['stem opt', 'stem extension', '24-month', '24 month'],
-    wage: ['prevailing wage', 'wage level', 'wage requirement'],
-    selection: ['lottery', 'selection', 'registration', 'cap-subject', 'cap subject'],
-    cap: ['annual cap', 'fiscal year cap', '65,000', '20,000']
-}
-
-// Generate tags based on title and abstract
-function generateTags(title: string, abstract: string | null): string[] {
-    const text = `${title} ${abstract || ''}`.toLowerCase()
-    const tags: string[] = []
-
-    for (const [tag, keywords] of Object.entries(TAG_KEYWORDS)) {
-        if (keywords.some(kw => text.includes(kw))) {
-            tags.push(tag)
-        }
-    }
-
-    return tags
-}
-
-// Map FR type to status
-function mapTypeToStatus(type: string): string {
-    switch (type) {
-        case 'RULE': return 'final'
-        case 'PRORULE': return 'proposed'
-        case 'NOTICE': return 'notice'
-        default: return 'other'
-    }
-}
-
-// Generate impact summary bullets using rule-based templates
-function generateImpactSummary(doc: FRDocument): { bullets: string[] } {
-    const bullets: string[] = []
-    const text = `${doc.title} ${doc.abstract || ''}`.toLowerCase()
-    const agencyNames = (doc.agencies || []).map(a => a.name || a.raw_name || '')
-
-    // Rule type context
-    if (doc.type === 'PRORULE') {
-        bullets.push('This is a PROPOSED rule - not yet in effect. Public comments may be accepted.')
-    } else if (doc.type === 'RULE') {
-        bullets.push('This is a FINAL rule - will take effect on the effective date.')
-    }
-
-    // Effective date
-    if (doc.effective_on) {
-        bullets.push(`Effective date: ${doc.effective_on}`)
-    }
-
-    // Topic-specific summaries
-    if (text.includes('selection') || text.includes('lottery')) {
-        bullets.push('Affects H-1B selection/lottery process - may impact registration strategy.')
-    }
-    if (text.includes('wage') && (text.includes('level') || text.includes('prevailing'))) {
-        bullets.push('Wage-related changes - may affect prevailing wage requirements.')
-    }
-    if (text.includes('stem') && text.includes('opt')) {
-        bullets.push('STEM OPT related - impacts 24-month extension eligibility or requirements.')
-    }
-
-    // Ensure at least one bullet
-    if (bullets.length === 0) {
-        bullets.push(`${doc.type === 'NOTICE' ? 'Notice' : 'Rule'} published by ${agencyNames.join(', ') || 'Unknown Agency'}`)
-    }
-
-    return { bullets: bullets.slice(0, 3) } // Max 3 bullets
-}
-
-// Check if cache is still valid
-async function isCacheValid(dataset: string): Promise<boolean> {
-    const log = await prisma.dataRefreshLog.findUnique({
-        where: { dataset }
-    })
-
-    if (!log) return false
-
-    const now = new Date()
-    const cacheAge = now.getTime() - log.lastChecked.getTime()
-    return cacheAge < CACHE_TTL
-}
-
-// Fetch all pages from Federal Register API
-async function fetchAllDocuments(): Promise<FRDocument[]> {
-    const allDocs: FRDocument[] = []
-
-    // Build search query for immigration-related documents
+function searchUrl(term: string): string {
     const params = new URLSearchParams({
-        'per_page': '100',
-        'order': 'newest',
-        'conditions[agencies][]': 'homeland-security-department',
+        'conditions[term]': term,
+        'conditions[publication_date][gte]': EARLIEST_DATE,
+        per_page: '100',
+        order: 'newest',
     })
+    DOCUMENT_TYPES.forEach(type => params.append('conditions[type][]', type))
+    FIELDS.forEach(field => params.append('fields[]', field))
+    return `${FR_API_BASE}/documents.json?${params}`
+}
 
-    // Add additional agencies
-    const agencies = [
-        'homeland-security-department',
-        'employment-and-training-administration',
-        'citizenship-and-immigration-services'
-    ]
-
-    // Search terms for relevant documents
-    const searchTerms = 'H-1B OR OPT OR "F-1" OR "STEM OPT" OR "specialty occupation" OR "prevailing wage"'
-
-    let pageUrl: string | null = `${FR_API_BASE}/documents.json?per_page=100&order=newest&conditions[term]=${encodeURIComponent(searchTerms)}`
-
-    // Add type filters
-    pageUrl += '&conditions[type][]=RULE&conditions[type][]=PRORULE&conditions[type][]=NOTICE'
-
-    let pageCount = 0
-    const maxPages = 10 // Safety limit
-
-    while (pageUrl && pageCount < maxPages) {
-        console.log(`Fetching page ${pageCount + 1}...`)
-
-        const response = await fetch(pageUrl)
-        if (!response.ok) {
-            if (response.status === 429) {
-                console.log('Rate limited, waiting 60 seconds...')
-                await new Promise(r => setTimeout(r, 60000))
-                continue
-            }
+async function fetchPage(url: string): Promise<FRApiResponse> {
+    for (let attempt = 1; ; attempt++) {
+        const response = await fetch(url, { signal: AbortSignal.timeout(15_000), cache: 'no-store' })
+        if (response.ok) return response.json()
+        const retryable = response.status === 429 || response.status >= 500
+        if (!retryable || attempt === MAX_ATTEMPTS) {
             throw new Error(`Federal Register API error: ${response.status}`)
         }
-
-        const data: FRApiResponse = await response.json()
-        allDocs.push(...data.results)
-
-        pageUrl = data.next_page_url
-        pageCount++
-
-        // Respectful delay between requests
-        if (pageUrl) {
-            await new Promise(r => setTimeout(r, 1000))
-        }
+        await new Promise(resolve => setTimeout(resolve, attempt * 2000))
     }
-
-    console.log(`Fetched ${allDocs.length} documents across ${pageCount} pages`)
-    return allDocs
 }
 
-// Main ingestion function
+async function searchDocuments(term: string): Promise<FRDocument[]> {
+    const documents: FRDocument[] = []
+    let url: string | null | undefined = searchUrl(term)
+    for (let page = 0; url && page < MAX_PAGES; page++) {
+        const data: FRApiResponse = await fetchPage(url)
+        documents.push(...(data.results ?? []))
+        url = data.next_page_url
+    }
+    return documents
+}
+
+export async function fetchRelevantDocuments(): Promise<FRDocument[]> {
+    const byNumber = new Map<string, FRDocument>()
+    // One search at a time, to stay polite to a free public API.
+    for (const term of SEARCH_TERMS) {
+        for (const doc of await searchDocuments(term)) byNumber.set(doc.document_number, doc)
+    }
+    const relevant = [...byNumber.values()].filter(isRelevant)
+    console.log(`Federal Register: ${byNumber.size} documents found, ${relevant.length} relevant`)
+    if (relevant.length === 0) throw new Error('Federal Register search returned no relevant documents')
+    return relevant
+}
+
+function toRecord(doc: FRDocument, ingestRunId: string) {
+    const type = normalizeType(doc.type)
+    return {
+        source: 'federalregister',
+        title: doc.title,
+        type,
+        status: statusForType(type),
+        agencyNames: (doc.agencies ?? []).map(a => a.name || a.raw_name || '').join(','),
+        publicationDate: new Date(doc.publication_date),
+        effectiveDate: doc.effective_on ? new Date(doc.effective_on) : null,
+        abstract: doc.abstract,
+        officialUrl: doc.html_url,
+        pdfUrl: doc.pdf_url,
+        tags: generateTags(doc).join(','),
+        impactSummary: JSON.stringify({ bullets: impactBullets(doc) }),
+        fetchedAt: new Date(),
+        ingestRunId,
+    } satisfies Prisma.PolicyDocumentUncheckedCreateInput
+}
+
+// Existing documents are updated in place. Nothing is deleted, so a failed run leaves the feed intact.
 export async function ingestFederalRegister(): Promise<{
     success: boolean
     recordCount: number
     ingestRunId: string
 }> {
-    // Create ingest run record
-    const ingestRun = await prisma.ingestRun.create({
-        data: {
-            dataset: 'federal_register',
-            sourceUrl: FR_API_BASE,
-            status: 'running'
-        }
+    const run = await prisma.ingestRun.create({
+        data: { dataset: DATASET, sourceUrl: FR_API_BASE, status: 'running' },
     })
 
     try {
-        // Check cache
-        const cacheValid = await isCacheValid('federal_register')
-        if (cacheValid) {
-            console.log('Cache still valid, skipping fetch')
-            await prisma.ingestRun.update({
-                where: { id: ingestRun.id },
-                data: {
-                    status: 'success',
-                    completedAt: new Date(),
-                    recordCount: 0,
-                    errorMessage: 'Cache valid, skipped'
-                }
-            })
-            return { success: true, recordCount: 0, ingestRunId: ingestRun.id }
-        }
+        const documents = await fetchRelevantDocuments()
+        const now = new Date()
+        const log = { lastChecked: now, lastUpdated: now, status: 'success', errorMessage: null }
 
-        // Fetch documents
-        const documents = await fetchAllDocuments()
+        await prisma.$transaction([
+            ...documents.map(doc => {
+                const record = toRecord(doc, run.id)
+                return prisma.policyDocument.upsert({
+                    where: { docNumber: doc.document_number },
+                    update: record,
+                    create: { ...record, docNumber: doc.document_number },
+                })
+            }),
+            prisma.dataRefreshLog.upsert({
+                where: { dataset: DATASET },
+                update: log,
+                create: { dataset: DATASET, ...log },
+            }),
+            prisma.ingestRun.update({
+                where: { id: run.id },
+                data: { status: 'success', completedAt: now, recordCount: documents.length },
+            }),
+        ])
 
-        // Upsert documents
-        let upsertCount = 0
-        for (const doc of documents) {
-            const tags = generateTags(doc.title, doc.abstract)
-            const impactSummary = generateImpactSummary(doc)
-
-            await prisma.policyDocument.upsert({
-                where: { docNumber: doc.document_number },
-                update: {
-                    title: doc.title,
-                    type: doc.type,
-                    agencyNames: (doc.agencies || []).map(a => a.name || a.raw_name || '').join(','),
-                    publicationDate: new Date(doc.publication_date),
-                    effectiveDate: doc.effective_on ? new Date(doc.effective_on) : null,
-                    status: mapTypeToStatus(doc.type),
-                    abstract: doc.abstract,
-                    officialUrl: doc.html_url,
-                    pdfUrl: doc.pdf_url,
-                    tags: tags.join(','),
-                    impactSummary: JSON.stringify(impactSummary),
-                    fetchedAt: new Date(),
-                    ingestRunId: ingestRun.id
-                },
-                create: {
-                    source: 'federalregister',
-                    docNumber: doc.document_number,
-                    title: doc.title,
-                    type: doc.type,
-                    agencyNames: (doc.agencies || []).map(a => a.name || a.raw_name || '').join(','),
-                    publicationDate: new Date(doc.publication_date),
-                    effectiveDate: doc.effective_on ? new Date(doc.effective_on) : null,
-                    status: mapTypeToStatus(doc.type),
-                    abstract: doc.abstract,
-                    officialUrl: doc.html_url,
-                    pdfUrl: doc.pdf_url,
-                    tags: tags.join(','),
-                    impactSummary: JSON.stringify(impactSummary),
-                    ingestRunId: ingestRun.id
-                }
-            })
-            upsertCount++
-        }
-
-        // Update refresh log
-        await prisma.dataRefreshLog.upsert({
-            where: { dataset: 'federal_register' },
-            update: {
-                lastChecked: new Date(),
-                lastUpdated: new Date(),
-                status: 'success',
-                errorMessage: null
-            },
-            create: {
-                dataset: 'federal_register',
-                lastChecked: new Date(),
-                lastUpdated: new Date(),
-                status: 'success'
-            }
-        })
-
-        // Update ingest run
-        await prisma.ingestRun.update({
-            where: { id: ingestRun.id },
-            data: {
-                status: 'success',
-                completedAt: new Date(),
-                recordCount: upsertCount
-            }
-        })
-
-        return { success: true, recordCount: upsertCount, ingestRunId: ingestRun.id }
-
+        return { success: true, recordCount: documents.length, ingestRunId: run.id }
     } catch (error) {
-        const errorMsg = error instanceof Error ? error.message : 'Unknown error'
-
+        const errorMessage = error instanceof Error ? error.message : 'Unknown error'
+        const failedAt = new Date()
         await prisma.ingestRun.update({
-            where: { id: ingestRun.id },
-            data: {
-                status: 'failed',
-                completedAt: new Date(),
-                errorMessage: errorMsg
-            }
+            where: { id: run.id },
+            data: { status: 'failed', completedAt: failedAt, errorMessage },
         })
-
-        await prisma.dataRefreshLog.upsert({
-            where: { dataset: 'federal_register' },
-            update: {
-                lastChecked: new Date(),
-                status: 'failed',
-                errorMessage: errorMsg
-            },
-            create: {
-                dataset: 'federal_register',
-                lastChecked: new Date(),
-                lastUpdated: new Date(),
-                status: 'failed',
-                errorMessage: errorMsg
-            }
+        // Keep lastUpdated, so the site still reports when the data was last good.
+        await prisma.dataRefreshLog.updateMany({
+            where: { dataset: DATASET },
+            data: { lastChecked: failedAt, status: 'failed', errorMessage },
         })
-
         throw error
     }
 }

@@ -1,6 +1,6 @@
 // scripts/seed.ts
 import 'dotenv/config'
-import { PrismaClient } from '@prisma/client'
+import { prisma } from '../src/lib/db'
 import { ingestFederalRegister } from '../src/lib/ingest/federal-register'
 import { ingestOflcWages } from '../src/lib/ingest/oflc-wages'
 import { ingestOewsWages } from '../src/lib/ingest/oews-wages'
@@ -8,12 +8,31 @@ import { ingestOnet, seedDemoOccupations } from '../src/lib/ingest/onet'
 import fs from 'fs'
 import path from 'path'
 
-const prisma = new PrismaClient()
+// Usage: npm run seed                  loads everything
+//        npm run seed -- policies oflc loads only the named datasets
+const DATASETS = ['onet', 'policies', 'oflc', 'oews']
+const requested = process.argv.slice(2)
+const wants = (dataset: string) => requested.length === 0 || requested.includes(dataset)
+
+function fail(message: string, error: unknown) {
+    console.error(message, error)
+    process.exitCode = 1
+}
 
 async function main() {
-    console.log('🌱 Starting database seed...')
+    const unknown = requested.filter(d => !DATASETS.includes(d))
+    if (unknown.length > 0) throw new Error(`Unknown dataset: ${unknown.join(', ')}. Use ${DATASETS.join(', ')}.`)
 
-    // 1. Seed O*NET Occupations (required for SOC matching)
+    console.log('🌱 Starting database seed...')
+    if (wants('onet')) await seedOnet()
+    if (wants('policies')) await seedPolicies()
+    if (wants('oflc')) await seedOflc()
+    if (wants('oews')) await seedOews()
+    console.log(process.exitCode ? '\n❌ Seeding finished with errors.' : '\n✅ Seeding process completed.')
+}
+
+async function seedOnet() {
+    // Seed O*NET Occupations (required for SOC matching)
     console.log('\n--- O*NET Occupation Data ---')
     const onetDir = path.join(process.cwd(), 'data', 'onet')
     if (fs.existsSync(onetDir)) {
@@ -25,7 +44,7 @@ async function main() {
                     const result = await ingestOnet(path.join(onetDir, file))
                     console.log(`✅ O*NET (${result.version}): Processed ${result.recordCount} occupations`)
                 } catch (error) {
-                    console.error(`❌ O*NET Ingestion Failed for ${file}:`, error)
+                    fail(`❌ O*NET Ingestion Failed for ${file}:`, error)
                 }
             }
         } else {
@@ -37,21 +56,26 @@ async function main() {
         fs.mkdirSync(onetDir, { recursive: true })
         await seedDemoOccupations()
     }
+}
 
-    // 2. Ingest Federal Register Data (API)
+async function seedPolicies() {
+    // Ingest Federal Register Data (API)
     console.log('\n--- Federal Register Ingestion ---')
     try {
         const frResult = await ingestFederalRegister()
         console.log(`✅ Federal Register: Processed ${frResult.recordCount} documents`)
     } catch (error) {
-        console.error('❌ Federal Register Ingestion Failed:', error)
+        fail('❌ Federal Register Ingestion Failed:', error)
     }
+}
 
-    // 3. Check for OFLC Wage Data
+async function seedOflc() {
+    // Check for OFLC Wage Data
     console.log('\n--- OFLC Wage Data Ingestion ---')
     const oflcDir = path.join(process.cwd(), 'data', 'oflc')
     if (fs.existsSync(oflcDir)) {
-        const files = fs.readdirSync(oflcDir).filter(f => f.endsWith('.zip'))
+        // Each import replaces the last, so load only the newest file
+        const files = fs.readdirSync(oflcDir).filter(f => f.endsWith('.zip')).sort().slice(-1)
         if (files.length > 0) {
             for (const file of files) {
                 console.log(`Processing OFLC data: ${file}`)
@@ -59,7 +83,7 @@ async function main() {
                     const result = await ingestOflcWages(path.join(oflcDir, file))
                     console.log(`✅ OFLC Wages (${result.wageYear}): Processed ${result.recordCount} records`)
                 } catch (error) {
-                    console.error(`❌ OFLC Ingestion Failed for ${file}:`, error)
+                    fail(`❌ OFLC Ingestion Failed for ${file}:`, error)
                 }
             }
         } else {
@@ -71,13 +95,15 @@ async function main() {
         fs.mkdirSync(oflcDir, { recursive: true })
         console.log('👉 Please place OFLC wage ZIP files in data/oflc')
     }
+}
 
-    // 4. Check for OEWS Wage Data
+async function seedOews() {
+    // Check for OEWS Wage Data
     console.log('\n--- OEWS Wage Data Ingestion ---')
     const oewsDir = path.join(process.cwd(), 'data', 'oews')
     if (fs.existsSync(oewsDir)) {
         // Check for ZIP files first (need to extract)
-        const zipFiles = fs.readdirSync(oewsDir).filter(f => f.endsWith('.zip'))
+        const zipFiles = fs.readdirSync(oewsDir).filter(f => f.endsWith('.zip')).sort().slice(-1)
         const xlsxFiles = fs.readdirSync(oewsDir).filter(f => f.endsWith('.xlsx'))
 
         if (zipFiles.length > 0) {
@@ -87,7 +113,7 @@ async function main() {
                     const result = await ingestOewsWages(path.join(oewsDir, file))
                     console.log(`✅ OEWS Wages (${result.year}): Processed ${result.recordCount} records`)
                 } catch (error) {
-                    console.error(`❌ OEWS Ingestion Failed for ${file}:`, error)
+                    fail(`❌ OEWS Ingestion Failed for ${file}:`, error)
                 }
             }
         } else if (xlsxFiles.length > 0) {
@@ -97,7 +123,7 @@ async function main() {
                     const result = await ingestOewsWages(path.join(oewsDir, file))
                     console.log(`✅ OEWS Wages (${result.year}): Processed ${result.recordCount} records`)
                 } catch (error) {
-                    console.error(`❌ OEWS Ingestion Failed for ${file}:`, error)
+                    fail(`❌ OEWS Ingestion Failed for ${file}:`, error)
                 }
             }
         } else {
@@ -110,7 +136,6 @@ async function main() {
         console.log('👉 Please place OEWS Excel files in data/oews')
     }
 
-    console.log('\n✅ Seeding process completed.')
 }
 
 main()

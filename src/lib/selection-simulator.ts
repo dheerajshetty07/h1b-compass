@@ -1,7 +1,7 @@
 // src/lib/selection-simulator.ts
 // H-1B Weighted Selection Simulator
 // Outputs RELATIVE WEIGHTS ONLY - no percentage odds or guarantees
-// Based on proposed rule: Level I=1, II=2, III=3, IV=4 entries
+// Based on the DHS final rule: Level I=1, II=2, III=3, IV=4 entries
 
 export interface WageLevelDistribution {
     level1Percent: number // 0-100
@@ -45,7 +45,7 @@ export function simulateSelection(
         level4Percent: 15
     }
 ): SelectionSimulationResult {
-    // Entry weights per registration (from proposed rule)
+    // Entry weights per registration (from the final rule)
     const ENTRY_WEIGHTS = {
         1: 1,
         2: 2,
@@ -118,7 +118,7 @@ export function simulateSelection(
         poolTotalEntries: Math.round(totalWeightedEntries),
         levelWeights,
         disclaimer: `SCENARIO-BASED ANALYSIS ONLY: This shows relative selection weights based on the ` +
-            `proposed wage-based selection rule (effective Feb 27, 2026). Actual selection depends on ` +
+            `DHS weighted selection final rule (effective Feb 27, 2026). Actual selection depends on ` +
             `many factors including total registrations, exemptions, and USCIS procedures. ` +
             `Higher wage level = more entries in the selection pool. This is NOT a prediction of odds ` +
             `and should NOT be used as the sole basis for employment decisions. Consult an immigration attorney.`,

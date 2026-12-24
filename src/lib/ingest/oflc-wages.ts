@@ -5,30 +5,13 @@
 
 import { prisma } from '../db'
 import path from 'path'
-import fs from 'fs'
 import AdmZip from 'adm-zip'
 import { parse } from 'csv-parse/sync'
-
-const DATA_DIR = path.join(process.cwd(), 'data', 'oflc')
+import { assertPlausibleWages, normalizeOflcRow, parseGeography, type OflcWageRow } from './normalize'
 
 // Parse OFLC ZIP file (contains CSV files)
 export async function parseOflcZip(zipPath: string): Promise<{
-  wages: Array<{
-    socCode: string
-    areaCode: string
-    areaType: string
-    areaName: string
-    state: string
-    wageYear: number
-    level1Hourly: number | null
-    level1Annual: number | null
-    level2Hourly: number | null
-    level2Annual: number | null
-    level3Hourly: number | null
-    level3Annual: number | null
-    level4Hourly: number | null
-    level4Annual: number | null
-  }>
+  wages: Array<OflcWageRow & { areaType: string; areaName: string; state: string; wageYear: number }>
   wageYear: number
 }> {
   console.log(`Extracting OFLC ZIP: ${zipPath}`)
@@ -69,22 +52,17 @@ export async function parseOflcZip(zipPath: string): Promise<{
     for (const row of geoRows as Array<Record<string, string>>) {
       const area = (row['Area'] || '').trim()
       if (area && !geoMap.has(area)) {
-        geoMap.set(area, {
-          name: (row['AreaName'] || '').trim(),
-          state: (row['StateAb'] || '').trim(),
-          type: row['CountyTownName'] ? 'county' : 'msa'
-        })
+        const name = (row['AreaName'] || '').trim()
+        const { areaType, state } = parseGeography(name, (row['StateAb'] || '').trim())
+        geoMap.set(area, { name, state, type: areaType })
       }
     }
     console.log(`Found ${geoMap.size} unique geography entries`)
   }
 
   // Detect wage year from filename
-  const yearMatch = zipPath.match(/(\d{4})/)
+  const yearMatch = path.basename(zipPath).match(/(\d{4})/)
   const wageYear = yearMatch ? parseInt(yearMatch[1]) : new Date().getFullYear()
-
-  // Convert hourly rates to annual (2080 hours = 40 hrs/week * 52 weeks)
-  const HOURLY_TO_ANNUAL = 2080
 
   const wages = (alcRows as Array<Record<string, string>>)
     .filter((row) => {
@@ -93,34 +71,19 @@ export async function parseOflcZip(zipPath: string): Promise<{
       // OFLC uses format like "15-1252" - we want detailed codes (has all digits after dash)
       return socCode && socCode.includes('-') && socCode.split('-')[1]?.length >= 4
     })
-    .map((row: Record<string, string>) => {
-      const socCode = (row['SocCode'] || '').trim().replace(/-/g, '')
-      const areaCode = (row['Area'] || '').trim()
-      const geo = geoMap.get(areaCode)
-
-      const l1 = parseFloat(row['Level1'])
-      const l2 = parseFloat(row['Level2'])
-      const l3 = parseFloat(row['Level3'])
-      const l4 = parseFloat(row['Level4'])
-
+    .map(row => {
+      const wage = normalizeOflcRow(row)
+      const geo = geoMap.get(wage.areaCode)
       return {
-        socCode,
-        areaCode,
+        ...wage,
         areaType: geo?.type || 'unknown',
-        areaName: geo?.name || areaCode,
+        areaName: geo?.name || wage.areaCode,
         state: geo?.state || '',
         wageYear,
-        level1Hourly: isNaN(l1) ? null : l1,
-        level1Annual: isNaN(l1) ? null : Math.round(l1 * HOURLY_TO_ANNUAL),
-        level2Hourly: isNaN(l2) ? null : l2,
-        level2Annual: isNaN(l2) ? null : Math.round(l2 * HOURLY_TO_ANNUAL),
-        level3Hourly: isNaN(l3) ? null : l3,
-        level3Annual: isNaN(l3) ? null : Math.round(l3 * HOURLY_TO_ANNUAL),
-        level4Hourly: isNaN(l4) ? null : l4,
-        level4Annual: isNaN(l4) ? null : Math.round(l4 * HOURLY_TO_ANNUAL),
       }
     })
 
+  assertPlausibleWages(wages)
   return { wages, wageYear }
 }
 
@@ -143,42 +106,16 @@ export async function ingestOflcWages(filePath: string): Promise<{
     const { wages, wageYear } = await parseOflcZip(filePath)
     console.log(`Parsed ${wages.length} OFLC wage records for year ${wageYear}`)
 
-    // Clear existing OFLC data
-    await prisma.wagesOflc.deleteMany({})
-
-    // Insert using createMany for speed (single SQL INSERT with multiple VALUES)
+    // Swap old for new in one transaction, so a failed import keeps the old data
     const BATCH_SIZE = 5000
-    let upsertCount = 0
-
-    for (let i = 0; i < wages.length; i += BATCH_SIZE) {
-      const batch = wages.slice(i, i + BATCH_SIZE)
-
-      await prisma.wagesOflc.createMany({
-        data: batch.map(w => ({
-          socCode: w.socCode,
-          areaCode: w.areaCode,
-          areaType: w.areaType,
-          areaName: w.areaName,
-          state: w.state,
-          wageYear: w.wageYear,
-          level1Hourly: w.level1Hourly,
-          level1Annual: w.level1Annual,
-          level2Hourly: w.level2Hourly,
-          level2Annual: w.level2Annual,
-          level3Hourly: w.level3Hourly,
-          level3Annual: w.level3Annual,
-          level4Hourly: w.level4Hourly,
-          level4Annual: w.level4Annual,
-          sourceUrl: 'https://flag.dol.gov/wage-data/wage-data-downloads',
-          ingestedAt: new Date()
-        }))
-      })
-
-      upsertCount += batch.length
-      if (upsertCount % 50000 === 0) {
-        console.log(`Processed ${upsertCount}/${wages.length} wage records`)
+    await prisma.$transaction(async tx => {
+      await tx.wagesOflc.deleteMany({})
+      for (let i = 0; i < wages.length; i += BATCH_SIZE) {
+        const batch = wages.slice(i, i + BATCH_SIZE)
+        await tx.wagesOflc.createMany({ data: batch.map(w => ({ ...w, ingestRunId: ingestRun.id })) })
+        if (i % 50000 === 0) console.log(`Inserted ${i + batch.length}/${wages.length} wage records`)
       }
-    }
+    }, { maxWait: 10_000, timeout: 20 * 60_000 })
 
     // Update refresh log
     await prisma.dataRefreshLog.upsert({
@@ -203,12 +140,12 @@ export async function ingestOflcWages(filePath: string): Promise<{
       data: {
         status: 'success',
         completedAt: new Date(),
-        recordCount: upsertCount,
+        recordCount: wages.length,
         version: wageYear.toString()
       }
     })
 
-    return { success: true, recordCount: upsertCount, ingestRunId: ingestRun.id, wageYear }
+    return { success: true, recordCount: wages.length, ingestRunId: ingestRun.id, wageYear }
 
   } catch (error) {
     const errorMsg = error instanceof Error ? error.message : 'Unknown error'
