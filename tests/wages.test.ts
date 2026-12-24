@@ -1,7 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { assertPlausibleWages, normalizeOflcRow, oewsAreaType, parseGeography, parseOewsAnnual } from '../src/lib/ingest/normalize'
-import { findLocation } from '../src/lib/locations'
 
 const row = (Level1: string, Level2: string, Level3: string, Level4: string, Label = '') =>
   ({ Area: '41860', SocCode: '25-1021', Level1, Level2, Level3, Level4, Label })
@@ -42,10 +41,4 @@ test('OEWS codes follow the BLS definitions', () => {
   assert.equal(parseOewsAnnual('#'), 239200) // top-coded: at or above
   assert.equal(parseOewsAnnual('*'), null) // suppressed
   assert.equal(parseOewsAnnual(164690), 164690)
-})
-
-test('locations never fall back to an area that has no data', () => {
-  assert.equal(findLocation('Cleveland, OH')?.oewsAreaCode, '17410')
-  assert.equal(findLocation('Nowhere, TX'), null)
-  assert.equal(findLocation(''), null)
 })

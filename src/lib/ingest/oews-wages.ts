@@ -5,7 +5,6 @@
 
 import { prisma } from '../db'
 import path from 'path'
-import fs from 'fs'
 import AdmZip from 'adm-zip'
 import * as XLSX from 'xlsx'
 import { oewsAreaType, parseOewsAnnual } from './normalize'
@@ -33,27 +32,18 @@ export async function parseOewsZip(zipPath: string): Promise<{
   const zip = new AdmZip(zipPath)
   const zipEntries = zip.getEntries()
 
-  // Find the MSA data file
-  const msaEntry = zipEntries.find(e =>
-    !e.isDirectory && e.entryName.toLowerCase().includes('msa') && e.entryName.toLowerCase().endsWith('.xlsx')
-  )
+  // Wages for metro areas (MSA) and for the rest of each state (BOS)
+  const entries = zipEntries.filter(e => /(msa|bos)[^/]*\.xlsx$/i.test(e.entryName))
+  if (!entries.some(e => /msa[^/]*$/i.test(e.entryName))) throw new Error('Could not find MSA XLSX file in ZIP')
 
-  if (!msaEntry) throw new Error('Could not find MSA XLSX file in ZIP')
-
-  // Extract to temp file
-  const tmpPath = path.join(process.cwd(), 'tmp-oews.xlsx')
-  fs.writeFileSync(tmpPath, msaEntry.getData())
-
-  const wb = XLSX.readFile(tmpPath)
-  const sheetName = wb.SheetNames[0]
-  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[sheetName])
-
-  fs.unlinkSync(tmpPath)
-
-  console.log(`Found ${rows.length} rows in MSA data`)
+  const rows = entries.flatMap(entry => {
+    const wb = XLSX.read(entry.getData())
+    return XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[wb.SheetNames[0]])
+  })
+  console.log(`Found ${rows.length} rows in ${entries.length} files`)
 
   // Detect year from filename (e.g., MSA_M2024_dl.xlsx -> 2024)
-  const yearMatch = path.basename(zipPath).match(/m(\d{4})/i) || msaEntry.entryName.match(/m(\d{4})/i)
+  const yearMatch = path.basename(zipPath).match(/m(\d{4})/i) || entries[0].entryName.match(/m(\d{4})/i)
   const year = yearMatch ? parseInt(yearMatch[1]) : new Date().getFullYear()
 
   // Filter to detailed occupations only (O_GROUP = 'detailed')
@@ -68,7 +58,8 @@ export async function parseOewsZip(zipPath: string): Promise<{
 
   const wages = detailedRows.map(row => {
     const socCode = String(row['OCC_CODE'] || '').trim().replace(/-/g, '')
-    const areaCode = String(row['AREA'] || '').trim()
+    // BLS pads rural area codes to 7 digits (0100001), the Department of Labor does not
+    const areaCode = String(row['AREA'] || '').trim().replace(/^0+/, '')
     const areaTitle = String(row['AREA_TITLE'] || '').trim()
     const areaType = String(row['AREA_TYPE'] || '').trim()
 

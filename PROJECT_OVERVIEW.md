@@ -33,7 +33,7 @@ H1B Compass is a web application that helps F-1/OPT/H-1B workers navigate the US
 
 - **Policy Radar** — Daily tracking of Federal Register documents related to H-1B, F-1, OPT, and STEM OPT. Auto-refreshes daily via Vercel Cron.
 - **Wage Strategy** — Title-first SOC code matching, OFLC prevailing wage lookup, BLS OEWS market wage comparison, and selection weight simulator
-- **Selection Simulator** — Visualizes the wage-based H-1B selection weight system (effective Feb 27, 2026)
+- **Wage rule comparison** — Your level today next to an estimate for February 9, 2027, for all 530 wage areas
 - **Resource Library** — Curated official government links, key definitions, and FAQs
 
 ### Key Principles
@@ -57,8 +57,8 @@ H1B Compass is a web application that helps F-1/OPT/H-1B workers navigate the US
 │        │               │                 │                │      │
 │  ┌─────┴───────────────┴─────────────────┴────────────────┴────┐ │
 │  │                   React Components                            │ │
-│  │  PolicyCard │ WageLevelDisplay │ SelectionSimulator          │ │
-│  │  Navigation │ ThemeProvider                                  │ │
+│  │  WageSearch │ SalaryChart │ PolicyCard │ KeyDates            │ │
+│  │  Checklist  │ Navigation  │ ThemeProvider                    │ │
 │  └───────────────────────────┬─────────────────────────────────┘ │
 └──────────────────────────────┼───────────────────────────────────┘
                                │
@@ -76,7 +76,7 @@ H1B Compass is a web application that helps F-1/OPT/H-1B workers navigate the US
 │  ┌───────┴───────────────┴──────────────┴────────────────┴──────┐ │
 │  │                    Business Logic                               │
 │  │  federal-register.ts │ oflc-wages.ts │ oews-wages.ts │        │ │
-│  │  soc/                │ locations.ts  │ selection-simulator.ts  │ │
+│  │  soc/                │ wages/, areas │ selection-simulator.ts  │ │
 │  └───────────────────────────┬───────────────────────────────────┘ │
 └──────────────────────────────┼─────────────────────────────────────┘
                                │
@@ -147,7 +147,7 @@ H1B Compass is a web application that helps F-1/OPT/H-1B workers navigate the US
 │  ┌─────────────┐                                                             │
 │  │  Dashboard   │  ← Saved page with the latest 5 policies                   │
 │  │  (/)         │  ← Shows stage checklist (F-1, OPT, STEM OPT, H-1B)       │
-│  │              │  ← Shows saved scenarios (demo data)                       │
+│  │              │  ← Shows a live wage example and key dates                 │
 │  └──────┬───────┘                                                             │
 │         │                                                                    │
 │    ┌────┴────┐                                                               │
@@ -157,23 +157,19 @@ H1B Compass is a web application that helps F-1/OPT/H-1B workers navigate the US
 │    │         │                                                               │
 │    ▼         ▼                                                               │
 │  ┌─────────┐ ┌─────────────────────────────────────────────────────────────┐ │
-│  │Filters: │ │ 1. Enter job title + description                            │ │
-│  │- Type   │ │ 2. Select location (50 US metros)                            │ │
-│  │- Tags   │ │ 3. Choose work arrangement (onsite/hybrid/remote)            │ │
-│  │- Search │ │ 4. Click "Analyze Wages" (single click, auto-fetches all)   │ │
-│  │         │ │                                                              │ │
-│  │ Results:│ │ Step A → POST /api/soc-match                                 │ │
-│  │ Policy  │ │   • Title-first matching against 1,016 occupations          │ │
-│  │ cards   │ │   • Returns SOC codes with filing evidence                  │ │
-│  │ with    │ │   • Auto-loads wages for top match                          │ │
-│  │ impact  │ │                                                              │ │
-│  │ summary │ │ Step B → GET /api/wages?socCode=X&areaCode=Y                │ │
-│  │         │ │   • Queries OFLC prevailing wages (Levels I-IV)             │ │
-│  │         │ │   • Queries BLS OEWS market wages (p10-p90, mean)           │ │
-│  │         │ │                                                              │ │
-│  │         │ │ Step C → Selection Simulator                                │ │ │
-│  │         │ │   • User enters salary → determines wage level              │ │ │
-│  │         │ │   • Shows selection weight (1x to 4x entries)               │ │ │
+│  │Timeline │ │ 1. Enter job title and city or county (530 areas)           │ │
+│  │         │ │ 2. Click "Compare wages"                                    │ │
+│  │Filters: │ │                                                             │ │
+│  │- Type   │ │ Step A → POST /api/soc-match                                │ │
+│  │- Topic  │ │   • Returns SOC codes with filing evidence                  │ │
+│  │- Search │ │                                                             │ │
+│  │         │ │ Step B → GET /api/wages/compare?soc=X,Y&area=Z              │ │
+│  │         │ │   • Levels I-IV today (OFLC)                                │ │
+│  │         │ │   • Estimate from February 9, 2027 (BLS percentiles)        │ │
+│  │         │ │                                                             │ │
+│  │         │ │ Step C → Move the salary                                    │ │
+│  │         │ │   • Shows the level reached today and after the rule        │ │
+│  │         │ │   • The link keeps title, area and salary                   │ │
 │  └─────────┘ └─────────────────────────────────────────────────────────────┘ │
 │                                                                              │
 │  ┌──────────────────────────────────────────────────────────────────────┐    │
@@ -277,14 +273,16 @@ H1B Compass is a web application that helps F-1/OPT/H-1B workers navigate the US
 
 | File | Purpose |
 |------|---------|
-| `src/components/Navigation.tsx` | Top navigation bar with logo, nav links, mobile menu button |
-| `src/components/ThemeProvider.tsx` | Theme provider (locked to light mode) |
-| `src/components/Dashboard.tsx` | Dashboard layout and stage selector |
+| `src/components/Navigation.tsx` | Header with page links, phone menu and theme button |
+| `src/components/ThemeProvider.tsx` | Light and dark themes, following the system setting by default |
+| `src/components/WageSearch.tsx`, `AreaField.tsx` | Job title and place form, with search across areas and counties |
+| `src/components/WageStrategy.tsx`, `OccupationRow.tsx` | Wage comparison results. The title, area and salary live in the URL |
+| `src/components/SalaryChart.tsx` | Salary line against today's levels and the estimate |
+| `src/components/ExampleComparison.tsx` | Live example on the Dashboard |
+| `src/components/Checklist.tsx` | Stage checklists, saved in the browser |
 | `src/components/PolicyRadar.tsx` | Policy list with filters |
-| `src/components/PolicyCard.tsx` | Policy document card — type badge, impact summary, tags, links |
-| `src/components/WageLevelDisplay.tsx` | Side-by-side OFLC wage levels + BLS OEWS percentile visualization |
-| `src/components/SelectionSimulator.tsx` | Interactive salary input → wage level determination → weight display |
-| `src/components/AnimatedThemeToggler.tsx` | **DEPRECATED** — stubbed out (theme locked to light) |
+| `src/components/PolicyCard.tsx` | One policy document: type, dates, summary, topics, links |
+| `src/components/KeyDates.tsx` | Timeline of effective dates and comment deadlines |
 
 ### Source Code — Libraries
 
@@ -295,7 +293,10 @@ H1B Compass is a web application that helps F-1/OPT/H-1B workers navigate the US
 | `src/lib/soc/` | Job title matching: `normalize.ts` (title keys), `match.ts` (ranking and evidence), `index.ts` (loads the index) |
 | `src/data/title-index.json` | Prebuilt index of job titles, SOC codes and filing counts. Rebuild with `npm run build:titles` |
 | `src/lib/selection-simulator.ts` | Selection weight math — pool composition, relative advantage calculations |
-| `src/lib/locations.ts` | Location lookup — 50 US metro areas with CBSA codes, search function |
+| `src/lib/areas.ts` | Search across the areas in `src/data/areas.json` (530 areas, 3,275 counties; rebuild with `npm run build:areas`) |
+| `src/lib/wages/` | `levels.ts` (levels and the February 2027 estimate), `compare.ts` (wages for several occupations), `url.ts` (share links) |
+| `src/lib/policy/timeline.ts` | Upcoming and recent dates from the stored policies |
+| `src/lib/stages.ts` | Checklist steps for each stage |
 
 ### Source Code — Data Ingestion
 
@@ -354,6 +355,10 @@ Query policy documents from the Federal Register.
   "meta": { "lastUpdated", "status", "sourceUrl" }
 }
 ```
+
+### `GET /api/wages/compare`
+
+Wage levels today and estimated for up to 10 occupations in one area: `?soc=15-1252,15-2051&area=35620`. `estimated` is `null` when BLS has no data for the pair, and `atLeast` marks an estimate that is only a minimum.
 
 ### `GET /api/wages`
 
@@ -596,7 +601,8 @@ h1b-compass/
 │   └── lib/                 # Shared libraries
 │       ├── db.ts            # Prisma client
 │       ├── soc/             # Job title matching      
-│       ├── locations.ts     # Location lookup
+│       ├── wages/           # Levels and estimates
+│       ├── areas.ts         # Wage area search
 │       ├── selection-simulator.ts  # Selection math
 │       └── ingest/          # Data ingestion modules
 ├── public/                  # Static assets
@@ -656,7 +662,7 @@ The app includes a `/api/refresh` endpoint with Vercel Cron configured to run da
 2. **Seed script is local-only** — Requires manual execution against the production database.
 3. **Large database size** — ~600K+ records across wage tables. Consider pagination or caching for high-traffic deployments.
 4. **No authentication** — All data is public; no user accounts or personal data stored.
-5. **Theme locked to light mode** — Dark mode support is stubbed out but not active.
+5. **February 2027 wages are estimates** — They are based on BLS percentiles and can be well off for some jobs and areas. The Department of Labor sets the real numbers.
 6. **Unused tables** — `occupations` and `soc_match_index` are no longer read and can be dropped in a later migration.
 7. **SOC matching** — Results show what employers filed, which can differ from the best code for a given job. Unusual titles fall back to similar titles and are less reliable.
 

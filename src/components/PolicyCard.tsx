@@ -1,135 +1,58 @@
-// src/components/PolicyCard.tsx
 import { formatDate } from '@/lib/format-date'
-import { ExternalLink, FileText, Calendar } from 'lucide-react'
+import { TAG_LABELS, type PolicyTag } from '@/lib/policy/classify'
 
 export interface Policy {
-    id: string
-    title: string
-    type: string
-    status: string
-    publicationDate: string
-    effectiveDate: string | null
-    abstract: string | null
-    officialUrl: string
-    pdfUrl: string | null
-    tags: string[]
-    impactSummary: { bullets: string[] } | null
-    fetchedAt: string
+  id: string
+  title: string
+  type: string
+  status: string
+  publicationDate: string
+  effectiveDate: string | null
+  abstract: string | null
+  officialUrl: string
+  pdfUrl: string | null
+  tags: string[]
+  impactSummary: { bullets: string[] } | null
+  fetchedAt: string
 }
 
-export function PolicyCard({
-    title,
-    type,
-    status,
-    publicationDate,
-    effectiveDate,
-    officialUrl,
-    pdfUrl,
-    tags,
-    impactSummary,
-    fetchedAt
-}: Omit<Policy, 'id' | 'abstract'>) {
-    const getBadgeClass = () => {
-        switch (status) {
-            case 'proposed': return 'badge badge-proposed'
-            case 'final': return 'badge badge-final'
-            case 'notice':
-            case 'presidential': return 'badge badge-notice'
-            default: return 'badge'
-        }
-    }
+const TYPES: Record<string, string> = {
+  RULE: 'Final rule',
+  PRORULE: 'Proposed rule',
+  NOTICE: 'Notice',
+  PRESDOCU: 'Presidential document',
+}
 
-    const getStatusLabel = () => {
-        switch (type) {
-            case 'PRORULE': return 'Proposed Rule'
-            case 'RULE': return 'Final Rule'
-            case 'NOTICE': return 'Notice'
-            case 'PRESDOCU': return 'Presidential Document'
-            default: return type
-        }
-    }
+export function PolicyCard({ title, type, publicationDate, effectiveDate, abstract, officialUrl, pdfUrl, tags, impactSummary }: Policy) {
+  const deadline = impactSummary?.bullets.join(' ').match(/Comment deadline: (\d{4}-\d{2}-\d{2})/)?.[1]
 
-    return (
-        <article className="card card-hover">
-            {/* Header */}
-            <div className="flex items-start justify-between gap-4 mb-4">
-                <span className={getBadgeClass()}>
-                    {getStatusLabel()}
-                </span>
-                <div className="flex items-center gap-2 text-xs text-foreground-subtle">
-                    <Calendar className="w-3.5 h-3.5" strokeWidth={1.5} />
-                    {publicationDate}
-                </div>
-            </div>
-
-            {/* Title */}
-            <h3 className="text-lg font-semibold mb-3 leading-snug text-foreground">
-                {title}
-            </h3>
-
-            {/* Impact Summary */}
-            {impactSummary?.bullets && impactSummary.bullets.length > 0 && (
-                <div className="space-y-2 mb-4">
-                    {impactSummary.bullets.map((bullet, i) => (
-                        <p key={i} className="text-sm leading-relaxed text-muted-foreground">
-                            {bullet}
-                        </p>
-                    ))}
-                </div>
-            )}
-
-            {/* Effective Date */}
-            {effectiveDate && (
-                <div className="flex items-center gap-2 text-sm mb-4 font-medium text-warning">
-                    <span
-                        className="w-1.5 h-1.5 rounded-full bg-warning"
-                    />
-                    Effective: {effectiveDate}
-                </div>
-            )}
-
-            {/* Tags */}
-            {tags.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 mb-4">
-                    {tags.slice(0, 4).map(tag => (
-                        <span
-                            key={tag}
-                            className="px-2 py-0.5 rounded-md text-xs bg-secondary text-muted-foreground"
-                        >
-                            #{tag}
-                        </span>
-                    ))}
-                </div>
-            )}
-
-            {/* Footer */}
-            <div className="flex items-center justify-between pt-4 border-t border-border">
-                <div className="flex items-center gap-3">
-                    <a
-                        href={officialUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="source-badge"
-                    >
-                        <ExternalLink className="w-3 h-3" strokeWidth={2} />
-                        Official Source
-                    </a>
-                    {pdfUrl && (
-                        <a
-                            href={pdfUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="source-badge"
-                        >
-                            <FileText className="w-3 h-3" strokeWidth={2} />
-                            PDF
-                        </a>
-                    )}
-                </div>
-                <span className="text-xs text-foreground-subtle">
-                    Updated: {formatDate(fetchedAt)}
-                </span>
-            </div>
-        </article>
-    )
+  return (
+    <article className="grid gap-x-8 gap-y-2 border-t border-line py-6 sm:grid-cols-[9.5rem_1fr]">
+      <div className="flex flex-wrap gap-x-3 sm:block">
+        <p className="font-bold">{TYPES[type] ?? 'Document'}</p>
+        <p className="text-mute"><time dateTime={publicationDate}>{formatDate(publicationDate)}</time></p>
+      </div>
+      <div className="min-w-0">
+        <h3 className="text-lg leading-snug">
+          <a className="link" href={officialUrl} target="_blank" rel="noopener noreferrer">{title}</a>
+        </h3>
+        {type === 'RULE' && effectiveDate && <p className="mt-1 font-semibold">Effective {formatDate(effectiveDate)}</p>}
+        {type === 'PRORULE' && <p className="mt-1 font-semibold">Not in effect{deadline && `. Comment deadline ${formatDate(deadline)}`}</p>}
+        {abstract && (
+          <details className="group mt-2 max-w-[75ch]">
+            {/* The start of the summary is visible, and opening it shows the rest */}
+            <summary className="list-none [&::-webkit-details-marker]:hidden">
+              <span className="line-clamp-2 group-open:line-clamp-none">{abstract}</span>
+              <span className="link mt-1 inline-block py-1 text-sm font-semibold group-open:hidden">Read full summary</span>
+              <span className="link mt-1 hidden py-1 text-sm font-semibold group-open:inline-block">Show less</span>
+            </summary>
+          </details>
+        )}
+        <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-mute">
+          {tags.length > 0 && <span>{tags.map(tag => TAG_LABELS[tag as PolicyTag] ?? tag).join(', ')}</span>}
+          {pdfUrl && <a className="link" href={pdfUrl} target="_blank" rel="noopener noreferrer">PDF<span className="sr-only"> of {title}</span></a>}
+        </p>
+      </div>
+    </article>
+  )
 }

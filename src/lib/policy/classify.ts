@@ -83,6 +83,19 @@ const TAG_RULES = {
 export type PolicyTag = keyof typeof TAG_RULES
 export const POLICY_TAGS = Object.keys(TAG_RULES) as PolicyTag[]
 
+export const TAG_LABELS: Record<PolicyTag, string> = {
+    h1b: 'H-1B',
+    f1: 'F-1',
+    opt: 'OPT',
+    stem_opt: 'STEM OPT',
+    wage: 'Wages',
+    selection: 'Lottery selection',
+    cap: 'H-1B cap',
+    ead: 'Work permits (EAD)',
+    perm: 'Green card (PERM)',
+    fees: 'Fees',
+}
+
 export function generateTags({ title, abstract }: TextFields): PolicyTag[] {
     const text = `${title} ${abstract ?? ''}`
     return POLICY_TAGS.filter(tag => TAG_RULES[tag].test(text))
