@@ -1,6 +1,5 @@
 // src/components/PolicyCard.tsx
-'use client'
-
+import { formatDate } from '@/lib/format-date'
 import { ExternalLink, FileText, Calendar } from 'lucide-react'
 
 export interface Policy {
@@ -10,6 +9,7 @@ export interface Policy {
     status: string
     publicationDate: string
     effectiveDate: string | null
+    abstract: string | null
     officialUrl: string
     pdfUrl: string | null
     tags: string[]
@@ -28,7 +28,7 @@ export function PolicyCard({
     tags,
     impactSummary,
     fetchedAt
-}: Omit<Policy, 'id'>) {
+}: Omit<Policy, 'id' | 'abstract'>) {
     const getBadgeClass = () => {
         switch (status) {
             case 'proposed': return 'badge badge-proposed'
@@ -127,7 +127,7 @@ export function PolicyCard({
                     )}
                 </div>
                 <span className="text-xs text-foreground-subtle">
-                    Updated: {new Date(fetchedAt).toLocaleDateString()}
+                    Updated: {formatDate(fetchedAt)}
                 </span>
             </div>
         </article>

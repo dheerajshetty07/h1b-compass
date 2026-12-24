@@ -65,31 +65,15 @@ export async function GET(request: NextRequest) {
         // Normalize SOC code (remove dashes, take first 7 chars)
         const normalizedSoc = socCode.replace(/-/g, '').substring(0, 7)
 
-        // Fetch OFLC wages
-        const oflcWage = await prisma.wagesOflc.findFirst({
-            where: {
-                socCode: normalizedSoc,
-                areaCode: areaCode
-            },
-            orderBy: { wageYear: 'desc' },
-            include: {
-                ingestRun: {
-                    select: { startedAt: true }
-                }
-            }
-        })
-
-        // Fetch OEWS wages (separate query - different data source)
-        const oewsWage = await prisma.wagesOews.findFirst({
-            where: {
-                socCode: normalizedSoc,
-                areaCode: oewsAreaCode || areaCode
-            },
-            orderBy: { year: 'desc' }
-        })
-
-        // Get refresh metadata
-        const [oflcRefresh, oewsRefresh] = await Promise.all([
+        const [oflcWage, oewsWage, oflcRefresh, oewsRefresh] = await Promise.all([
+            prisma.wagesOflc.findFirst({
+                where: { socCode: normalizedSoc, areaCode },
+                orderBy: { wageYear: 'desc' }
+            }),
+            prisma.wagesOews.findFirst({
+                where: { socCode: normalizedSoc, areaCode: oewsAreaCode || areaCode },
+                orderBy: { year: 'desc' }
+            }),
             prisma.dataRefreshLog.findUnique({ where: { dataset: 'oflc_wages' } }),
             prisma.dataRefreshLog.findUnique({ where: { dataset: 'oews_wages' } })
         ])
@@ -148,7 +132,10 @@ export async function GET(request: NextRequest) {
                 'Always verify with official sources before filing.'
         }
 
-        return NextResponse.json(response)
+        // Wages change about once a year, so let Vercel answer repeat lookups without the database
+        return NextResponse.json(response, {
+            headers: { 'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400' }
+        })
 
     } catch (error) {
         console.error('Wage API error:', error)
