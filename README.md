@@ -5,7 +5,12 @@
 [![Next.js](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-blue)](https://www.typescriptlang.org/)
 [![Prisma](https://img.shields.io/badge/Prisma-5-2D3748)](https://www.prisma.io/)
-[![License](https://img.shields.io/badge/license-Private-green)]()
+[![Checks](https://github.com/dheerajshetty07/h1b-compass/actions/workflows/checks.yml/badge.svg)](https://github.com/dheerajshetty07/h1b-compass/actions/workflows/checks.yml)
+[![License](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
+
+**Live site:** <https://h1b-compass-sigma.vercel.app>
+
+![Wage Strategy comparing a $130,000 Data Analyst salary in New York with today's wage levels and the February 2027 estimate](./docs/screenshots/wage-strategy.png)
 
 ---
 
@@ -15,7 +20,12 @@
 - **Policy Radar** -- Federal Register documents about H-1B, F-1, OPT and STEM OPT, checked daily, with a timeline of effective dates and comment deadlines
 - **Checklists** -- Steps for each stage from F-1 to H-1B, saved in your browser
 - **Resources** -- Plain-language definitions, common questions and official links
+- **Data status** -- Which period each dataset covers and when it was last updated
 - Works on phones, by keyboard, and in light or dark mode
+
+| Dashboard | Policy Radar in dark mode |
+|-----------|---------------------------|
+| ![Dashboard with a live wage example and a job search](./docs/screenshots/dashboard.png) | ![Policy Radar with a timeline of effective dates and comment deadlines](./docs/screenshots/policy-radar.png) |
 
 ## Tech Stack
 
@@ -25,6 +35,7 @@
 - **ORM:** Prisma
 - **Styling:** Tailwind CSS v4
 - **Deployment:** Vercel (with Cron for auto-refresh)
+- **Checks:** GitHub Actions runs lint, types, tests and a production build on every pull request
 
 ## Architecture
 
@@ -36,14 +47,12 @@ flowchart TD
         RADAR["Policy Radar<br/>timeline, filters, search"]
         WAGE["Wage Strategy<br/>job title, place, salary"]
         RES["Resources<br/>definitions, questions, links"]
+        STAT["Data status<br/>coverage, last update"]
     end
 
     subgraph Server["Vercel: Next.js API routes"]
-        API_POL["GET /api/policies"]
         API_SOC["POST /api/soc-match"]
         API_CMP["GET /api/wages/compare"]
-        API_WAGE["GET /api/wages"]
-        API_SIM["POST /api/simulate"]
         API_REF["GET /api/refresh"]
     end
 
@@ -51,7 +60,7 @@ flowchart TD
     INDEX["title-index.json<br/>job titles and occupation codes"]
     PRISMA["Prisma ORM (db.ts)"]
 
-    DB[("PostgreSQL (Neon)<br/>policy_document<br/>wages_oflc · wages_oews · ingest_run · data_refresh_log")]
+    DB[("PostgreSQL (Neon)<br/>policy_documents<br/>wages_oflc · wages_oews<br/>ingest_runs · data_refresh_log")]
 
     subgraph Sources["Free public data sources"]
         FR["Federal Register API<br/>REST, no key"]
@@ -64,11 +73,11 @@ flowchart TD
     SEED["scripts/seed.ts<br/>npm run seed (local only)<br/>ingest modules"]
     CRON["Vercel Cron<br/>daily at noon UTC"]
 
-    DASH & RADAR -->|"saved pages, renewed after each refresh"| PRISMA
+    DASH & RADAR & STAT -->|"saved pages, renewed after each refresh"| PRISMA
     WAGE -->|"1. match job title"| API_SOC
     WAGE -->|"2. levels today + estimate"| API_CMP
 
-    API_POL & API_SOC & API_CMP & API_WAGE & API_SIM & API_REF --> LIB
+    API_SOC & API_CMP & API_REF --> LIB
     LIB --> PRISMA --> DB
 
     CRON -->|"triggers"| API_REF
@@ -114,7 +123,7 @@ Estimates are always labeled, left out when BLS has no data, and stop once the r
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 24
 - npm
 - PostgreSQL database (Neon, Supabase, or similar)
 
@@ -180,6 +189,7 @@ data/
 | `npm run build:areas` | Rebuild the list of wage areas from `data/oflc` |
 | `npm test` | Run tests |
 | `npm run lint` | Run ESLint |
+| `npm run typecheck` | Check types |
 
 ## Project Structure
 
@@ -188,16 +198,14 @@ h1b-compass/
   src/
     app/                  # Next.js App Router
       api/                # API routes
-        policies/         # GET - Query Federal Register documents
-        wages/            # GET - Lookup OFLC + OEWS wages
-          compare/        # GET - Levels today and estimated for several occupations
+        wages/compare/    # GET - Levels today and estimated for several occupations
         soc-match/        # POST/GET - SOC code matching
-        simulate/         # POST - Selection weight simulation
         refresh/          # GET/POST - Daily refresh (secured)
         status/           # GET - Data freshness
       policy-radar/       # Policy tracking page
       wage-strategy/      # Wage analysis page
       resources/          # Definitions, questions, links
+      data-status/        # Coverage and last update of each dataset
     components/           # React components
     data/                 # Job title index and wage areas
     lib/                  # Shared libraries
@@ -206,13 +214,13 @@ h1b-compass/
       wages/              # Wage levels and estimates
       policy/             # Policy loading, filters, timeline
       areas.ts            # Wage area search
-      selection-simulator.ts  # Selection weight calculations
   prisma/                 # Database schema
-  scripts/                # Seed and utility scripts
+  scripts/                # Load data and rebuild the job title and area lists
+  tests/                  # Unit tests
   data/                   # Data files (not committed)
 ```
 
-See [PROJECT_OVERVIEW.md](./PROJECT_OVERVIEW.md) for the complete architecture reference.
+See [PROJECT_OVERVIEW.md](./PROJECT_OVERVIEW.md) for API responses, the database schema and yearly upkeep.
 
 ## Deployment
 
@@ -228,7 +236,7 @@ See [PROJECT_OVERVIEW.md](./PROJECT_OVERVIEW.md) for the complete architecture r
 
 The app includes a `/api/refresh` endpoint with Vercel Cron configured to run daily at noon UTC. Vercel sends `CRON_SECRET` with each call. Documents are updated in place, so a failed run never empties the feed.
 
-The Dashboard and Policy Radar are served as saved pages with the policies already in them. A successful refresh marks them out of date, and visitors keep getting the saved copy until the new one is ready, even if the database is down.
+The Dashboard, Policy Radar and Data status are served as saved pages with the policies already in them. A successful refresh marks them out of date, and visitors keep getting the saved copy until the new one is ready, even if the database is down.
 
 ### Environment Variables
 
@@ -245,11 +253,8 @@ DATABASE_URL="postgresql://user:password@host/database?sslmode=require"
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/policies` | GET | Query Federal Register documents with filters |
-| `/api/wages` | GET | Lookup OFLC prevailing wages + BLS OEWS market wages |
 | `/api/wages/compare` | GET | Wage levels today and estimated (`?soc=15-1252,15-2051&area=35620`, up to 10 codes) |
 | `/api/soc-match` | GET, POST | Match a job title (`?q=` or `{ "jobTitle" }`) to SOC codes, with evidence |
-| `/api/simulate` | POST | Simulate H-1B selection weight based on salary |
 | `/api/refresh` | GET, POST | Refresh Federal Register data (needs the `CRON_SECRET` bearer token) |
 | `/api/status` | GET | Check when each dataset was last updated |
 
@@ -259,4 +264,6 @@ This tool is for informational purposes only and does not constitute legal advic
 
 ## License
 
-Private. All rights reserved.
+[MIT](./LICENSE)
+
+Job titles and descriptions come from the [O*NET 31.1 Database](https://www.onetcenter.org/database.html) by the U.S. Department of Labor, Employment and Training Administration, used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and modified for matching. O*NET is a trademark of USDOL/ETA, which has not approved or endorsed this project. Other data comes from U.S. government publications.

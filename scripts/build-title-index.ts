@@ -9,65 +9,12 @@
 import AdmZip from 'adm-zip'
 import fs from 'fs'
 import path from 'path'
-import zlib from 'zlib'
+import { readXlsxRows } from '../src/lib/ingest/xlsx'
 import { titleKey } from '../src/lib/soc/normalize'
 import type { TitleIndexFile } from '../src/lib/soc/match'
 
 const MIN_FILINGS = 5
 const COLUMNS = ['CASE_STATUS', 'VISA_CLASS', 'JOB_TITLE', 'SOC_CODE'] as const
-type Filing = Record<(typeof COLUMNS)[number], string>
-
-function decodeXml(text: string) {
-  return text
-    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
-    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&')
-}
-
-// The sheets unzip to about 700 MB, too large for the xlsx package, so read them as a stream
-async function* readElements(zip: AdmZip, name: string, closingTag: string) {
-  const entry = zip.getEntry(name)
-  if (!entry) throw new Error(`${name} is missing from the workbook`)
-  const stream = zlib.createInflateRaw()
-  stream.setEncoding('utf8')
-  stream.end(entry.getCompressedData())
-  let buffer = ''
-  for await (const chunk of stream) {
-    buffer += chunk
-    let start = 0
-    let end: number
-    while ((end = buffer.indexOf(closingTag, start)) >= 0) {
-      yield buffer.slice(start, end)
-      start = end + closingTag.length
-    }
-    buffer = buffer.slice(start)
-  }
-}
-
-async function* readFilings(file: string): AsyncGenerator<Filing> {
-  const zip = new AdmZip(file)
-  const strings: string[] = []
-  for await (const item of readElements(zip, 'xl/sharedStrings.xml', '</si>')) {
-    strings.push(decodeXml([...item.matchAll(/<t[^>]*>([^<]*)<\/t>/g)].map(m => m[1]).join('')))
-  }
-
-  let columns: Map<string, string> | null = null
-  for await (const row of readElements(zip, 'xl/worksheets/sheet1.xml', '</row>')) {
-    const cells: [string, string][] = []
-    for (const [, column, attributes, content] of row.matchAll(/<c r="([A-Z]+)\d+"([^>]*?)(?:\/>|>(.*?)<\/c>)/g)) {
-      if (!content || (columns && !columns.has(column))) continue
-      const value = content.match(/<(?:v|t)[^>]*>([^<]*)</)?.[1] ?? ''
-      cells.push([column, /t="s"/.test(attributes) ? strings[Number(value)] : decodeXml(value)])
-    }
-    if (!columns) {
-      columns = new Map(cells.filter(([, name]) => (COLUMNS as readonly string[]).includes(name)))
-      if (columns.size !== COLUMNS.length) throw new Error(`${path.basename(file)} is missing expected columns`)
-      continue
-    }
-    const filing = { CASE_STATUS: '', VISA_CLASS: '', JOB_TITLE: '', SOC_CODE: '' }
-    for (const [column, value] of cells) filing[columns.get(column) as keyof Filing] = value.trim()
-    if (filing.JOB_TITLE) yield filing
-  }
-}
 
 function readOnet(file: string) {
   const zip = new AdmZip(file)
@@ -104,7 +51,7 @@ export async function buildTitleIndex(onetZip: string, lcaFiles: string[]): Prom
   let filings = 0
   let unknownCode = 0
   await Promise.all(lcaFiles.map(async file => {
-    for await (const filing of readFilings(file)) {
+    for await (const filing of readXlsxRows(file, COLUMNS)) {
       if (filing.VISA_CLASS !== 'H-1B' || !filing.CASE_STATUS.startsWith('Certified')) continue
       const code = filing.SOC_CODE.slice(0, 7)
       if (!occupations[code]) { unknownCode++; continue } // retired codes

@@ -6,8 +6,13 @@
 import { prisma } from '../db'
 import path from 'path'
 import AdmZip from 'adm-zip'
-import * as XLSX from 'xlsx'
 import { oewsAreaType, parseOewsAnnual } from './normalize'
+import { readXlsxRows } from './xlsx'
+
+const COLUMNS = [
+  'AREA', 'AREA_TITLE', 'AREA_TYPE', 'NAICS', 'OCC_CODE', 'OCC_TITLE', 'O_GROUP', 'TOT_EMP',
+  'A_MEAN', 'A_PCT10', 'A_PCT25', 'A_MEDIAN', 'A_PCT75', 'A_PCT90',
+] as const
 
 // Parse OEWS ZIP file (contains XLSX files)
 export async function parseOewsZip(zipPath: string): Promise<{
@@ -36,47 +41,40 @@ export async function parseOewsZip(zipPath: string): Promise<{
   const entries = zipEntries.filter(e => /(msa|bos)[^/]*\.xlsx$/i.test(e.entryName))
   if (!entries.some(e => /msa[^/]*$/i.test(e.entryName))) throw new Error('Could not find MSA XLSX file in ZIP')
 
-  const rows = entries.flatMap(entry => {
-    const wb = XLSX.read(entry.getData())
-    return XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[wb.SheetNames[0]])
-  })
-  console.log(`Found ${rows.length} rows in ${entries.length} files`)
+  // Keep detailed occupations across all industries
+  const detailedRows: Record<(typeof COLUMNS)[number], string>[] = []
+  for (const entry of entries) {
+    for await (const row of readXlsxRows(entry.getData(), COLUMNS)) {
+      if (row.O_GROUP.toLowerCase() === 'detailed' && row.NAICS === '000000') detailedRows.push(row)
+    }
+  }
+  console.log(`Read ${detailedRows.length} detailed occupation records from ${entries.length} files`)
 
   // Detect year from filename (e.g., MSA_M2024_dl.xlsx -> 2024)
   const yearMatch = path.basename(zipPath).match(/m(\d{4})/i) || entries[0].entryName.match(/m(\d{4})/i)
   const year = yearMatch ? parseInt(yearMatch[1]) : new Date().getFullYear()
 
-  // Filter to detailed occupations only (O_GROUP = 'detailed')
-  // and cross-industry (NAICS = '000000')
-  const detailedRows = rows.filter(row => {
-    const oGroup = String(row['O_GROUP'] || '').trim().toLowerCase()
-    const naics = String(row['NAICS'] || '').trim()
-    return oGroup === 'detailed' && naics === '000000'
-  })
-
-  console.log(`Filtered to ${detailedRows.length} detailed occupation records`)
-
   const wages = detailedRows.map(row => {
-    const socCode = String(row['OCC_CODE'] || '').trim().replace(/-/g, '')
+    const socCode = row.OCC_CODE.replace(/-/g, '')
     // BLS pads rural area codes to 7 digits (0100001), the Department of Labor does not
-    const areaCode = String(row['AREA'] || '').trim().replace(/^0+/, '')
-    const areaTitle = String(row['AREA_TITLE'] || '').trim()
-    const areaType = String(row['AREA_TYPE'] || '').trim()
+    const areaCode = row.AREA.replace(/^0+/, '')
+    const areaTitle = row.AREA_TITLE
+    const areaType = row.AREA_TYPE
 
     return {
       socCode,
-      socTitle: String(row['OCC_TITLE'] || '').trim(),
+      socTitle: row.OCC_TITLE,
       areaCode,
       areaTitle,
       areaType: oewsAreaType(areaType),
       year,
-      mean: parseOewsAnnual(row['A_MEAN']),
-      p10: parseOewsAnnual(row['A_PCT10']),
-      p25: parseOewsAnnual(row['A_PCT25']),
-      p50: parseOewsAnnual(row['A_MEDIAN']),
-      p75: parseOewsAnnual(row['A_PCT75']),
-      p90: parseOewsAnnual(row['A_PCT90']),
-      employment: parseOewsAnnual(row['TOT_EMP'])
+      mean: parseOewsAnnual(row.A_MEAN),
+      p10: parseOewsAnnual(row.A_PCT10),
+      p25: parseOewsAnnual(row.A_PCT25),
+      p50: parseOewsAnnual(row.A_MEDIAN),
+      p75: parseOewsAnnual(row.A_PCT75),
+      p90: parseOewsAnnual(row.A_PCT90),
+      employment: parseOewsAnnual(row.TOT_EMP)
     }
   })
 

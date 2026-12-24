@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { IBM_Plex_Sans } from 'next/font/google'
+import Link from 'next/link'
 import './globals.css'
 import { Navigation } from '@/components/Navigation'
 import { ThemeProvider } from '@/components/ThemeProvider'
@@ -25,7 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Navigation />
             <main id="main" className="flex-1 pb-16 pt-6 sm:pt-8">{children}</main>
             <footer className="flex flex-wrap justify-between gap-x-8 gap-y-2 border-t border-line py-6 text-sm text-mute">
-              <p>H1B Compass uses official government data only.</p>
+              <p>H1B Compass uses official government data only. <Link href="/data-status" className="link">Data status</Link></p>
               <p>Not legal advice. Consult an immigration attorney.</p>
             </footer>
           </div>
