@@ -2,7 +2,7 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Nautical chart palette: deeper blue means a higher wage level, magenta marks your salary */
+/* Deeper blue means a higher wage level (lighter in dark mode), magenta marks your salary */
 :root {
   --page: #fbfdff;
   --surface: #ffffff;
@@ -22,25 +22,25 @@
 }
 
 .dark {
-  --page: #0d2431;
-  --surface: #143141;
-  --soft: #143141;
-  --ink: #eaf5fb;
-  --mute: #a3bfce;
-  --line: #315467;
+  --page: #16181b;
+  --surface: #212429;
+  --soft: #212429;
+  --ink: #f1f3f5;
+  --mute: #aeb5bd;
+  --line: #41474f;
   --mark: #ff86c3;
-  --link: #8fd0f2;
-  --on-link: #0d2431;
-  --level-1: #1d4a61;
-  --level-2: #2a6886;
-  --level-3: #4d97bb;
-  --level-4: #9bd3ee;
-  --on-level-4: #0d2431;
+  --link: #8ecbf5;
+  --on-link: #16181b;
+  --level-1: #214a68;
+  --level-2: #2c6a94;
+  --level-3: #529fd0;
+  --level-4: #a8daf7;
+  --on-level-4: #16181b;
   color-scheme: dark;
 }
 
 @theme inline {
-  --font-sans: var(--font-public-sans), system-ui, sans-serif;
+  --font-sans: var(--font-plex-sans), system-ui, sans-serif;
   --color-page: var(--page);
   --color-surface: var(--surface);
   --color-soft: var(--soft);
@@ -56,7 +56,7 @@
   body {
     background: var(--page);
     color: var(--ink);
-    font-family: var(--font-public-sans), system-ui, sans-serif;
+    font-family: var(--font-plex-sans), system-ui, sans-serif;
     line-height: 1.55;
     -webkit-font-smoothing: antialiased;
   }

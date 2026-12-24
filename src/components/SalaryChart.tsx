@@ -29,7 +29,8 @@ function Bar({ wages, salary, scale }: { wages: number[]; salary: number; scale:
           {LEVEL_NAMES[i]}
         </span>
       ))}
-      <span className="absolute -inset-y-1.5 -ml-px w-[3px] bg-mark" style={{ left: `${at(salary)}%` }} />
+      {/* The edge keeps the line visible on every level color */}
+      <span className="absolute -inset-y-1.5 -ml-px w-[3px] bg-mark ring-2 ring-page" style={{ left: `${at(salary)}%` }} />
     </div>
   )
 }

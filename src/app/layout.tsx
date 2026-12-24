@@ -1,11 +1,11 @@
 import type { Metadata } from 'next'
-import { Public_Sans } from 'next/font/google'
+import { IBM_Plex_Sans } from 'next/font/google'
 import './globals.css'
 import { Navigation } from '@/components/Navigation'
 import { ThemeProvider } from '@/components/ThemeProvider'
 
 // Downloaded at build time and served from this site
-const publicSans = Public_Sans({ subsets: ['latin'], variable: '--font-public-sans', display: 'swap' })
+const plexSans = IBM_Plex_Sans({ subsets: ['latin'], variable: '--font-plex-sans', display: 'swap' })
 
 export const metadata: Metadata = {
   title: 'H1B Compass - Policy Tracker & Wage Strategy',
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={publicSans.variable} suppressHydrationWarning>
+    <html lang="en" className={plexSans.variable} suppressHydrationWarning>
       <body>
         <ThemeProvider>
           <a href="#main" className="btn btn-primary absolute left-4 top-2 z-20 -translate-y-20 focus:translate-y-0">
