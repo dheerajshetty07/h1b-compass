@@ -75,8 +75,8 @@ H1B Compass is a web application that helps F-1/OPT/H-1B workers navigate the US
 │          │               │              │                │         │
 │  ┌───────┴───────────────┴──────────────┴────────────────┴──────┐ │
 │  │                    Business Logic                               │
-│  │  federal-register.ts │ oflc-wages.ts │ oews-wages.ts │ onet.ts│ │
-│  │  soc-matcher.ts      │ locations.ts  │ selection-simulator.ts  │ │
+│  │  federal-register.ts │ oflc-wages.ts │ oews-wages.ts │        │ │
+│  │  soc/                │ locations.ts  │ selection-simulator.ts  │ │
 │  └───────────────────────────┬───────────────────────────────────┘ │
 └──────────────────────────────┼─────────────────────────────────────┘
                                │
@@ -87,8 +87,6 @@ H1B Compass is a web application that helps F-1/OPT/H-1B workers navigate the US
 │                                                                     │
 │  PostgreSQL (Neon)                                                  │
 │  • policy_document  (6+ records from Federal Register)             │
-│  • occupation       (1,016 records from O*NET)                     │
-│  • soc_match_index  (147K+ TF-IDF entries)                         │
 │  • wages_oflc       (449K+ prevailing wage records)                │
 │  • wages_oews       (141K+ market wage records)                    │
 │  • ingest_run       ← Provenance tracking                          │
@@ -130,8 +128,6 @@ H1B Compass is a web application that helps F-1/OPT/H-1B workers navigate the US
 │  ┌──────────────────────────────────────────────────────────────┐            │
 │  │                     PostgreSQL (Neon)                         │            │
 │  │  • policy_document  (6+ records from Federal Register)       │            │
-│  │  • occupation       (1,016 records from O*NET)               │            │
-│  │  • soc_match_index  (147K+ TF-IDF entries)                   │            │
 │  │  • wages_oflc       (449K+ prevailing wage records)          │            │
 │  │  • wages_oews       (141K+ market wage records)              │            │
 │  └──────────────────────────────────────────────────────────────┘            │
@@ -168,7 +164,7 @@ H1B Compass is a web application that helps F-1/OPT/H-1B workers navigate the US
 │  │         │ │                                                              │ │
 │  │ Results:│ │ Step A → POST /api/soc-match                                 │ │
 │  │ Policy  │ │   • Title-first matching against 1,016 occupations          │ │
-│  │ cards   │ │   • Returns top 3 SOC codes with confidence %               │ │
+│  │ cards   │ │   • Returns SOC codes with filing evidence                  │ │
 │  │ with    │ │   • Auto-loads wages for top match                          │ │
 │  │ impact  │ │                                                              │ │
 │  │ summary │ │ Step B → GET /api/wages?socCode=X&areaCode=Y                │ │
@@ -211,7 +207,7 @@ H1B Compass is a web application that helps F-1/OPT/H-1B workers navigate the US
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                          scripts/seed.ts (orchestrator)                      │
 │                                                                              │
-│  1. ingestOnet()     → 1,016 occupations + buildSocIndex() (TF-IDF)         │
+│  1. npm run build:titles → src/data/title-index.json (O*NET + LCA)          │
 │  2. ingestFederalRegister() → 6+ policy documents                           │
 │  3. ingestOflcWages() → 449K+ prevailing wage records (2025-26)             │
 │  4. ingestOewsWages() → 141K+ market wage records (May 2024)                │
@@ -224,8 +220,6 @@ H1B Compass is a web application that helps F-1/OPT/H-1B workers navigate the US
 │                              DATABASE TABLES                                 │
 │                                                                              │
 │  policy_document    ← Federal Register documents (RULE, PRORULE, NOTICE)    │
-│  occupation         ← O*NET occupations (title, description, tasks, titles) │
-│  soc_match_index    ← TF-IDF inverted index for SOC code matching           │
 │  wages_oflc         ← DOL prevailing wages (Levels I-IV, hourly + annual)   │
 │  wages_oews         ← BLS market wages (mean, p10-p90, employment)          │
 │  ingest_run         ← Provenance tracking for each data import              │
@@ -274,7 +268,7 @@ H1B Compass is a web application that helps F-1/OPT/H-1B workers navigate the US
 |------|---------|
 | `src/app/api/policies/route.ts` | `GET` — Query policy documents with filters (type, tags, search, pagination) |
 | `src/app/api/wages/route.ts` | `GET` — Lookup OFLC prevailing wages + BLS OEWS market wages by SOC + area |
-| `src/app/api/soc-match/route.ts` | `POST` — Match job title/description to SOC codes (title-first matching). `GET` for testing/debugging |
+| `src/app/api/soc-match/route.ts` | `GET`/`POST` — Match a job title to SOC codes with evidence |
 | `src/app/api/simulate/route.ts` | `POST` — Simulate H-1B selection weight based on salary and wage levels |
 | `src/app/api/refresh/route.ts` | `GET`/`POST` — Refresh Federal Register data (needs `CRON_SECRET`) |
 | `src/app/api/status/route.ts` | `GET` — Data freshness for every dataset |
@@ -296,7 +290,8 @@ H1B Compass is a web application that helps F-1/OPT/H-1B workers navigate the US
 |------|---------|
 | `src/lib/db.ts` | Prisma client singleton (avoids multiple instances in dev) |
 | `src/lib/utils.ts` | `cn()` utility — merges Tailwind classes with clsx + tailwind-merge |
-| `src/lib/soc-matcher.ts` | Title-first SOC matching — string similarity against occupation titles, sample titles, descriptions, and tasks |
+| `src/lib/soc/` | Job title matching: `normalize.ts` (title keys), `match.ts` (ranking and evidence), `index.ts` (loads the index) |
+| `src/data/title-index.json` | Prebuilt index of job titles, SOC codes and filing counts. Rebuild with `npm run build:titles` |
 | `src/lib/selection-simulator.ts` | Selection weight math — pool composition, relative advantage calculations |
 | `src/lib/locations.ts` | Location lookup — 50 US metro areas with CBSA codes, search function |
 
@@ -307,7 +302,7 @@ H1B Compass is a web application that helps F-1/OPT/H-1B workers navigate the US
 | `src/lib/ingest/federal-register.ts` | Fetches H-1B/F-1/OPT documents from Federal Register API, generates impact summaries, tags |
 | `src/lib/ingest/oflc-wages.ts` | Parses OFLC ZIP (CSV format) — 449K+ prevailing wage records for all SOC/area combos |
 | `src/lib/ingest/oews-wages.ts` | Parses OEWS ZIP (XLSX format) — 141K+ BLS market wage records by metro area |
-| `src/lib/ingest/onet.ts` | Parses O*NET ZIP (40 XLSX files) — 1,016 occupations with tasks and alternate titles |
+| `scripts/build-title-index.ts` | Builds the job title index from O*NET and DOL H-1B filing data |
 
 ### Scripts
 
@@ -323,7 +318,8 @@ H1B Compass is a web application that helps F-1/OPT/H-1B workers navigate the US
 
 | Path | Contents |
 |------|----------|
-| `data/onet/` | O*NET Database ZIP (e.g., `db_30_2_excel.zip` — 47 MB) |
+| `data/onet/` | O*NET text database ZIP (e.g., `db_31_1_text.zip` — 13 MB) |
+| `data/lca/` | DOL H-1B filing data (e.g., `LCA_Disclosure_Data_FY2026_Q1.xlsx` — 344 MB per year) |
 | `data/oflc/` | OFLC Wage ZIP (e.g., `OFLC_Wages_2025-26.zip` — 12 MB) |
 | `data/oews/` | OEWS MSA ZIP (e.g., `oesm24ma.zip` — 40 MB) |
 
@@ -395,57 +391,26 @@ Look up prevailing and market wages for a given SOC code and area.
 }
 ```
 
-### `POST /api/soc-match`
+### `GET /api/soc-match?q=<job title>`
 
-Match a job title and optional description to SOC codes using title-first string similarity.
-
-**Request Body:**
-```json
-{ "jobTitle": "Software Engineer", "jobDescription": "optional description..." }
-```
+Matches a job title to SOC codes, with the evidence for each. `POST` with `{ "jobTitle": "..." }` returns the same response. Titles can be up to 200 characters.
 
 **Response:**
 ```json
 {
+  "jobTitle": "Data Analyst",
+  "basis": "filings",
   "matches": [
-    { "socCode": "151252", "onetSocCode": "15-1252.00", "title": "Software Developers",
-      "description": "...", "confidence": 85, "matchedKeywords": ["software", "engineer"],
-      "matchSource": "title", "whyMatched": "Matched on: software, engineer" }
+    { "socCode": "15-2051", "title": "Data Scientists", "description": "...",
+      "filings": 2389, "share": 74, "listedByOnet": true }
   ],
-  "queryTerms": ["software", "engineer"],
-  "gated": false,
-  "meta": { "inputTitle": "Software Engineer", "hasDescription": false }
+  "totalFilings": 3220,
+  "similarTitles": [],
+  "source": { "onetVersion": "31.1", "filingPeriod": "FY2026", "filings": 526718, "minFilings": 5 }
 }
 ```
 
-### `GET /api/soc-match` (testing)
-
-Test matching directly in browser.
-
-**Query Parameters:**
-
-| Param | Type | Description |
-|-------|------|-------------|
-| `q` or `title` | string | Job title to match |
-
-**Response (with query):**
-```json
-{
-  "query": "Software Engineer",
-  "matches": [...],
-  "queryTerms": ["software", "engineer"],
-  "gated": false
-}
-```
-
-**Response (no query — returns DB stats):**
-```json
-{
-  "message": "Send a POST request with { jobTitle } to get SOC matches",
-  "testUrl": "/api/soc-match?q=Software+Engineer",
-  "dbStats": { "occupations": 1016, "indexEntries": 147334, "sampleTerms": [...] }
-}
-```
+`basis` is `filings`, `onet`, `similar`, or `null` when nothing matches. `filings` and `share` are `null` unless the basis is `filings`.
 
 ### `POST /api/simulate`
 
@@ -514,8 +479,8 @@ Check data freshness status for all datasets.
 | Model | Records | Description |
 |-------|---------|-------------|
 | `PolicyDocument` | 6+ | Federal Register documents (H-1B, F-1, OPT, STEM OPT) |
-| `Occupation` | 1,016 | O*NET occupations with title, description, tasks, sample titles |
-| `SocMatchIndex` | 147K+ | TF-IDF inverted index for SOC code matching |
+| `Occupation` | 1,016 | No longer used; replaced by `src/data/title-index.json` |
+| `SocMatchIndex` | 147K+ | No longer used; replaced by `src/data/title-index.json` |
 | `WagesOflc` | 449K+ | DOL prevailing wages (Levels I-IV) by SOC code and area |
 | `WagesOews` | 141K+ | BLS market wages (mean, p10-p90) by SOC code and metro area |
 | `IngestRun` | varies | Provenance tracking for each data import run |
@@ -524,7 +489,6 @@ Check data freshness status for all datasets.
 ### Key Relationships
 
 ```
-Occupation 1──N SocMatchIndex
 IngestRun 1──N PolicyDocument
 IngestRun 1──N WagesOflc
 IngestRun 1──N WagesOews
@@ -541,6 +505,7 @@ IngestRun 1──N Occupation
 | **DOL FLAG** | ZIP download | Free | `https://flag.dol.gov/wage-data/wage-data-downloads` | Prevailing wages (OFLC) |
 | **BLS OEWS** | ZIP download | Free | `https://www.bls.gov/oes/tables.htm` | Market wages |
 | **O*NET Database** | ZIP download | Free (CC BY 4.0) | `https://www.onetcenter.org/database.html` | Occupation data, SOC codes |
+| **DOL LCA disclosure data** | XLSX download | Free (public) | `https://www.dol.gov/agencies/eta/foreign-labor/performance` | Occupation codes used per job title |
 
 ### Data Refresh Schedule
 
@@ -549,7 +514,7 @@ IngestRun 1──N Occupation
 | Federal Register | Daily | Vercel Cron → `GET /api/refresh` |
 | OFLC Wages | Annually (July) | Download ZIP, run seed |
 | OEWS Wages | Annually (May) | Download ZIP, run seed |
-| O*NET | Annually | Download ZIP, run seed |
+| Job title index | Quarterly | Download O*NET and LCA files, run `npm run build:titles`, commit the result |
 
 ---
 
@@ -574,7 +539,7 @@ npm install
 npx prisma db push
 
 # 4. Place data files (see Data Sources above)
-#    data/onet/db_30_2_excel.zip
+#    data/onet/db_31_1_text.zip 
 #    data/oflc/OFLC_Wages_2025-26.zip
 #    data/oews/oesm24ma.zip
 
@@ -628,7 +593,7 @@ h1b-compass/
 │   ├── components/          # React components
 │   └── lib/                 # Shared libraries
 │       ├── db.ts            # Prisma client
-│       ├── soc-matcher.ts   # Title-first SOC matching
+│       ├── soc/             # Job title matching      
 │       ├── locations.ts     # Location lookup
 │       ├── selection-simulator.ts  # Selection math
 │       └── ingest/          # Data ingestion modules
@@ -690,8 +655,8 @@ The app includes a `/api/refresh` endpoint with Vercel Cron configured to run da
 3. **Large database size** — ~600K+ records across wage tables. Consider pagination or caching for high-traffic deployments.
 4. **No authentication** — All data is public; no user accounts or personal data stored.
 5. **Theme locked to light mode** — Dark mode support is stubbed out but not active.
-6. **O*NET version detection** — Version string shows "unknown" for the ZIP format; cosmetic issue only.
-7. **SOC matching accuracy** — Title-first string similarity works well for common job titles but may produce lower-confidence matches for niche roles. Adding a job description improves accuracy.
+6. **Unused tables** — `occupations` and `soc_match_index` are no longer read and can be dropped in a later migration.
+7. **SOC matching** — Results show what employers filed, which can differ from the best code for a given job. Unusual titles fall back to similar titles and are less reliable.
 
 ---
 
@@ -706,5 +671,5 @@ The app includes a `/api/refresh` endpoint with Vercel Cron configured to run da
 | **LCA** | Labor Condition Application — form filed with DOL before H-1B petition |
 | **CBSA** | Core Based Statistical Area — geographic area definition for wage data |
 | **MSA** | Metropolitan Statistical Area — type of CBSA |
-| **TF-IDF** | Term Frequency-Inverse Document Frequency — algorithm for SOC code matching |
+| **LCA** | Labor Condition Application — filed with DOL for every H-1B job, listing its title, SOC code and wage |
 | **Wage-Based Selection** | H-1B selection method (effective Feb 27, 2026) where higher wage levels get more entries |

@@ -45,19 +45,21 @@ flowchart TD
         API_REF["GET /api/refresh"]
     end
 
-    LIB["Business logic (src/lib)<br/>soc-matcher · selection-simulator · locations"]
+    LIB["Business logic (src/lib)<br/>soc · selection-simulator · locations"]
+    INDEX["title-index.json<br/>job titles and occupation codes"]
     PRISMA["Prisma ORM (db.ts)"]
 
-    DB[("PostgreSQL (Neon)<br/>policy_document · occupation · soc_match_index<br/>wages_oflc · wages_oews · ingest_run · data_refresh_log")]
+    DB[("PostgreSQL (Neon)<br/>policy_document<br/>wages_oflc · wages_oews · ingest_run · data_refresh_log")]
 
     subgraph Sources["Free public data sources"]
         FR["Federal Register API<br/>REST, no key"]
-        ONET["O*NET database<br/>ZIP of XLSX"]
+        ONET["O*NET database<br/>ZIP of text files"]
+        LCA["DOL H-1B filings (LCA)<br/>XLSX per quarter"]
         OFLC["DOL FLAG (OFLC)<br/>ZIP of CSV"]
         OEWS["BLS OEWS<br/>ZIP of XLSX"]
     end
 
-    SEED["scripts/seed.ts<br/>npm run seed (local only)<br/>ingest modules + TF-IDF index build"]
+    SEED["scripts/seed.ts<br/>npm run seed (local only)<br/>ingest modules"]
     CRON["Vercel Cron<br/>daily at noon UTC"]
 
     DASH -->|"latest 5 policies"| API_POL
@@ -72,10 +74,31 @@ flowchart TD
     CRON -->|"triggers"| API_REF
     API_REF <-->|"re-fetch policy documents"| FR
 
-    FR & ONET & OFLC & OEWS -->|"initial load"| SEED
+    FR & OFLC & OEWS -->|"initial load"| SEED
+    ONET & LCA -->|"npm run build:titles"| INDEX
+    INDEX --> LIB
     SEED -->|"bulk insert"| DB
 
 ```
+
+## How job title matching works
+
+Employers must put an occupation (SOC) code on every H-1B filing, and that code sets the wage levels. The matcher looks up a job title in this order:
+
+1. **H-1B filings:** 526,718 certified filings from FY2026 show which codes employers used for that title. Results show the real share, such as "74% of filings".
+2. **O*NET:** the job titles the Labor Department lists under each occupation.
+3. **Similar titles:** clearly labeled as such, with no percentage.
+
+If nothing is close enough, it says so. Seniority words are ignored because they affect the wage level, not the occupation.
+
+| Check | Previous matcher | Current |
+|-------|------------------|---------|
+| Accepted occupation ranked first, 105 hand-written cases | 67% | 96% |
+| Employer's own code ranked first, Q4 filings matched with Q1 to Q3 data | not measured | 64% |
+
+The second figure has a natural limit: within Q4, the most common code for a title covers only about 68% of its filings. `npm test` fails if the first figure drops below 95%.
+
+The index holds only job titles with at least 5 filings, occupation codes and counts. It contains no employer or personal data.
 
 ## Quick Start
 
@@ -120,6 +143,7 @@ All data comes from free, public government sources. No API keys required.
 | DOL FLAG (OFLC) | ZIP download | <https://flag.dol.gov/wage-data/wage-data-downloads> |
 | BLS OEWS | ZIP download | <https://www.bls.gov/oes/tables.htm> |
 | O*NET Database | ZIP download | <https://www.onetcenter.org/database.html> |
+| DOL H-1B filings (LCA disclosure data) | XLSX download | <https://www.dol.gov/agencies/eta/foreign-labor/performance> |
 
 ### Seeding Data
 
@@ -127,7 +151,8 @@ Place the downloaded files in the following directories, then run `npm run seed`
 
 ```
 data/
-  onet/    -- O*NET Database ZIP (e.g., db_30_2_excel.zip)
+  onet/    -- O*NET text database ZIP (e.g., db_31_1_text.zip)
+  lca/     -- H-1B filing data (e.g., LCA_Disclosure_Data_FY2026_Q1.xlsx)
   oflc/    -- OFLC Wage ZIP (e.g., OFLC_Wages_2026-27.zip)
   oews/    -- OEWS MSA ZIP (e.g., oesm24ma.zip)
 ```
@@ -140,7 +165,8 @@ data/
 | `npm run build` | Production build |
 | `npm run start` | Start production server |
 | `npm run seed` | Load all datasets |
-| `npm run seed -- policies oflc` | Load only the named datasets (`onet`, `policies`, `oflc`, `oews`) |
+| `npm run seed -- policies oflc` | Load only the named datasets (`policies`, `oflc`, `oews`) |
+| `npm run build:titles` | Rebuild the job title index from `data/onet` and `data/lca` |
 | `npm test` | Run tests |
 | `npm run lint` | Run ESLint |
 
@@ -162,8 +188,8 @@ h1b-compass/
       resources/          # Resource library page
     components/           # React components
     lib/                  # Shared libraries
-      ingest/             # Data ingestion modules (OFLC, OEWS, O*NET, Federal Register)
-      soc-matcher.ts      # Title-first SOC matching engine
+      ingest/             # Data ingestion modules (OFLC, OEWS, Federal Register)
+      soc/                # Job title matching
       locations.ts        # US metro area lookup
       selection-simulator.ts  # Selection weight calculations
   prisma/                 # Database schema
@@ -204,8 +230,7 @@ DATABASE_URL="postgresql://user:password@host/database?sslmode=require"
 |----------|--------|-------------|
 | `/api/policies` | GET | Query Federal Register documents with filters |
 | `/api/wages` | GET | Lookup OFLC prevailing wages + BLS OEWS market wages |
-| `/api/soc-match` | POST | Match job title to SOC codes (title-first matching) |
-| `/api/soc-match` | GET | Test matching or view DB stats |
+| `/api/soc-match` | GET, POST | Match a job title (`?q=` or `{ "jobTitle" }`) to SOC codes, with evidence |
 | `/api/simulate` | POST | Simulate H-1B selection weight based on salary |
 | `/api/refresh` | GET, POST | Refresh Federal Register data (needs the `CRON_SECRET` bearer token) |
 | `/api/status` | GET | Check when each dataset was last updated |

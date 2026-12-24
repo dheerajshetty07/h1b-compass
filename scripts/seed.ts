@@ -4,13 +4,12 @@ import { prisma } from '../src/lib/db'
 import { ingestFederalRegister } from '../src/lib/ingest/federal-register'
 import { ingestOflcWages } from '../src/lib/ingest/oflc-wages'
 import { ingestOewsWages } from '../src/lib/ingest/oews-wages'
-import { ingestOnet, seedDemoOccupations } from '../src/lib/ingest/onet'
 import fs from 'fs'
 import path from 'path'
 
 // Usage: npm run seed                  loads everything
 //        npm run seed -- policies oflc loads only the named datasets
-const DATASETS = ['onet', 'policies', 'oflc', 'oews']
+const DATASETS = ['policies', 'oflc', 'oews']
 const requested = process.argv.slice(2)
 const wants = (dataset: string) => requested.length === 0 || requested.includes(dataset)
 
@@ -24,38 +23,10 @@ async function main() {
     if (unknown.length > 0) throw new Error(`Unknown dataset: ${unknown.join(', ')}. Use ${DATASETS.join(', ')}.`)
 
     console.log('🌱 Starting database seed...')
-    if (wants('onet')) await seedOnet()
     if (wants('policies')) await seedPolicies()
     if (wants('oflc')) await seedOflc()
     if (wants('oews')) await seedOews()
     console.log(process.exitCode ? '\n❌ Seeding finished with errors.' : '\n✅ Seeding process completed.')
-}
-
-async function seedOnet() {
-    // Seed O*NET Occupations (required for SOC matching)
-    console.log('\n--- O*NET Occupation Data ---')
-    const onetDir = path.join(process.cwd(), 'data', 'onet')
-    if (fs.existsSync(onetDir)) {
-    const files = fs.readdirSync(onetDir).filter(f => f.endsWith('.zip'))
-    if (files.length > 0) {
-            for (const file of files) {
-                console.log(`Processing O*NET data: ${file}`)
-                try {
-                    const result = await ingestOnet(path.join(onetDir, file))
-                    console.log(`✅ O*NET (${result.version}): Processed ${result.recordCount} occupations`)
-                } catch (error) {
-                    fail(`❌ O*NET Ingestion Failed for ${file}:`, error)
-                }
-            }
-        } else {
-            console.log('⚠️ No .xlsx files found in data/onet. Seeding demo occupations.')
-            await seedDemoOccupations()
-        }
-    } else {
-        console.log('⚠️ data/onet directory not found. Creating it and seeding demo occupations.')
-        fs.mkdirSync(onetDir, { recursive: true })
-        await seedDemoOccupations()
-    }
 }
 
 async function seedPolicies() {

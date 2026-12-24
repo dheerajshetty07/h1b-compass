@@ -44,6 +44,8 @@ model PolicyDocument {
 // OCCUPATIONS (O*NET)
 // ============================================
 
+// No longer read or written: job titles are matched with src/data/title-index.json.
+// Kept so that deploying does not drop live tables.
 model Occupation {
   onetSocCode   String   @id @map("onet_soc_code")
   socCode       String   @map("soc_code")
@@ -66,6 +68,7 @@ model Occupation {
 // SOC MATCH INDEX (TF-IDF for matching)
 // ============================================
 
+// No longer read or written, see Occupation.
 model SocMatchIndex {
   id           Int      @id @default(autoincrement())
   socCode      String   @map("soc_code")
