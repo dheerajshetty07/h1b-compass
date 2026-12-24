@@ -81,4 +81,4 @@ prisma/migrations/
 .vercel
 
 # Data downloads (large files)
-data/
+/data/

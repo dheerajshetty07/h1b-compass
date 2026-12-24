@@ -4,22 +4,13 @@
 
 import { useEffect, useState } from 'react'
 import { WageLevelDisplay } from '@/components/WageLevelDisplay'
+import { SocMatches, type SocMatchResponse } from '@/components/SocMatches'
 import { SelectionSimulator } from '@/components/SelectionSimulator'
 import { Search, MapPin, Briefcase, AlertTriangle, CheckCircle, Info, BarChart3, Loader2, ArrowDown } from 'lucide-react'
 import { searchLocations, findLocation, type LocationInfo } from '@/lib/locations'
+import type { SocMatch } from '@/lib/soc/match'
 
 type WorkArrangement = 'onsite' | 'hybrid' | 'remote'
-
-interface SocMatch {
-  socCode: string
-  onetSocCode: string
-  title: string
-  description: string | null
-  confidence: number
-  matchedKeywords: string[]
-  matchSource: string
-  whyMatched: string
-}
 
 interface WageData {
   socCode: string
@@ -57,7 +48,6 @@ type AnalysisStep = 'idle' | 'matching' | 'loading-wages' | 'done'
 
 export default function WageStrategyPage() {
   const [jobTitle, setJobTitle] = useState('')
-  const [jobDescription, setJobDescription] = useState('')
   const [locationInput, setLocationInput] = useState('')
   const [workArrangement, setWorkArrangement] = useState<WorkArrangement>('onsite')
   const [areaOfEmployment, setAreaOfEmployment] = useState<string | null>(null)
@@ -65,7 +55,8 @@ export default function WageStrategyPage() {
   const [selectedLocation, setSelectedLocation] = useState<LocationInfo | null>(null)
 
   // Results
-  const [socMatches, setSocMatches] = useState<SocMatch[]>([])
+  const [socResult, setSocResult] = useState<SocMatchResponse | null>(null)
+  const [matchFailed, setMatchFailed] = useState(false)
   const [wageData, setWageData] = useState<WageData | null>(null)
   const [step, setStep] = useState<AnalysisStep>('idle')
 
@@ -90,7 +81,8 @@ export default function WageStrategyPage() {
     const loc = selectedLocation ?? findLocation(locationInput)
     if (!jobTitle || !loc) return
 
-    setSocMatches([])
+    setSocResult(null)
+    setMatchFailed(false)
     setWageData(null)
     setStep('matching')
 
@@ -99,19 +91,17 @@ export default function WageStrategyPage() {
       const socRes = await fetch('/api/soc-match', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ jobTitle, jobDescription: jobDescription || undefined })
+        body: JSON.stringify({ jobTitle })
       })
 
-      let matches: SocMatch[] = []
-      if (socRes.ok) {
-        const socData = await socRes.json()
-        matches = socData.matches || []
-        setSocMatches(matches)
-
-        if (matches.length > 0) {
-          setSelectedSoc(matches[0].socCode)
-        }
+      if (!socRes.ok) {
+        setMatchFailed(true)
+        return
       }
+      const result: SocMatchResponse = await socRes.json()
+      const { matches } = result
+      setSocResult(result)
+      setSelectedSoc(matches[0]?.socCode ?? null)
 
       // Step 2: Resolve location
       setSelectedLocation(loc)
@@ -130,6 +120,7 @@ export default function WageStrategyPage() {
         }
       }
     } catch (err) {
+      setMatchFailed(true)
       console.error('Analysis failed:', err)
     } finally {
       setStep('done')
@@ -186,20 +177,6 @@ export default function WageStrategyPage() {
             onChange={(e) => setJobTitle(e.target.value)}
             placeholder="e.g., Software Engineer, Data Analyst, Product Manager"
             className="input-field"
-          />
-        </div>
-
-        {/* Job Description (Optional) */}
-        <div>
-          <label className="block text-sm font-medium mb-2" style={{ color: 'var(--foreground)' }}>
-            Job Description <span style={{ color: 'var(--foreground-subtle)' }}>(optional - improves matching)</span>
-          </label>
-          <textarea
-            value={jobDescription}
-            onChange={(e) => setJobDescription(e.target.value)}
-            placeholder="Paste job description for better SOC matching..."
-            rows={3}
-            className="input-field resize-none"
           />
         </div>
 
@@ -344,8 +321,22 @@ export default function WageStrategyPage() {
         </button>
       </div>
 
+      {step === 'done' && (matchFailed || socResult?.matches.length === 0) && (
+        <div className="card text-center py-8" role="status">
+          <Info className="inline w-8 h-8 text-muted-foreground mb-3" />
+          <p className="text-foreground">
+            {matchFailed ? 'Something went wrong. Please try again in a moment.' : `No occupation found for “${socResult?.jobTitle}”.`}
+          </p>
+          {!matchFailed && (
+            <p className="text-sm text-muted-foreground mt-2">
+              Check the spelling, or try a more common title such as “Data Analyst” or “Mechanical Engineer”.
+            </p>
+          )}
+        </div>
+      )}
+
       {/* Results - Step Progress */}
-      {step !== 'idle' && socMatches.length > 0 && (
+      {step !== 'idle' && socResult && socResult.matches.length > 0 && (
         <div className="space-y-8 animate-fade-in">
           {/* SOC Matching */}
           <div className="card">
@@ -354,52 +345,11 @@ export default function WageStrategyPage() {
                 {step === 'matching' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle className="h-4 w-4" />}
               </div>
               <h2 className="section-header text-lg">
-                SOC Code Matching
+                Matching Occupations
               </h2>
             </div>
 
-            <div className="space-y-3">
-              {socMatches.map((match) => (
-                <button
-                  key={match.onetSocCode}
-                  onClick={() => handleSocSelect(match)}
-                  className={`w-full text-left p-4 rounded-xl border transition-all ${selectedSoc === match.socCode
-                    ? 'bg-[var(--accent-bg)] border-[var(--primary)] ring-1 ring-primary/20'
-                    : 'bg-[var(--secondary)] border-[var(--border)] hover:border-[var(--border-strong)]'
-                    }`}
-                >
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="font-mono text-sm" style={{ color: 'var(--primary)' }}>{match.onetSocCode}</span>
-                        {selectedSoc === match.socCode && (
-                          <span
-                            className="px-1.5 py-0.5 rounded text-[10px] font-medium"
-                            style={{ background: 'var(--accent-bg)', color: 'var(--primary)' }}
-                          >
-                            SELECTED
-                          </span>
-                        )}
-                      </div>
-                      <div className="font-medium mb-1" style={{ color: 'var(--foreground)' }}>{match.title}</div>
-                      <div className="text-xs" style={{ color: 'var(--foreground-subtle)' }}>{match.whyMatched}</div>
-                    </div>
-                    <div className="text-right">
-                      <div
-                        className="text-lg font-bold"
-                        style={{
-                          color: match.confidence >= 80 ? 'var(--success)' :
-                            match.confidence >= 50 ? 'var(--warning)' : 'var(--foreground-subtle)'
-                        }}
-                      >
-                        {match.confidence}%
-                      </div>
-                      <div className="text-[10px]" style={{ color: 'var(--foreground-subtle)' }}>confidence</div>
-                    </div>
-                  </div>
-                </button>
-              ))}
-            </div>
+            <SocMatches result={socResult} selected={selectedSoc} onSelect={handleSocSelect} />
           </div>
 
           {/* Wage Analysis - shown automatically or loading */}
@@ -416,7 +366,7 @@ export default function WageStrategyPage() {
               <div>
                 <h2 className="section-header mb-4">
                   <BarChart3 className="w-5 h-5" strokeWidth={1.5} />
-                  Wage Analysis — {socMatches.find(m => m.socCode === selectedSoc)?.title || 'Selected Role'}, {wageData.location.displayName}
+                  Wage Analysis — {socResult.matches.find(m => m.socCode === selectedSoc)?.title || 'Selected Role'}, {wageData.location.displayName}
                 </h2>
                 <WageLevelDisplay
                   oflc={{
@@ -481,7 +431,7 @@ export default function WageStrategyPage() {
             style={{ color: 'var(--foreground-subtle)', borderColor: 'var(--border)' }}
           >
             <p>
-              Wage data from DOL FLAG and BLS OEWS. Selection weights follow the DHS final rule effective Feb 27, 2026.
+              Wage data from DOL FLAG and BLS OEWS. Occupation matches from DOL H-1B filing data and O*NET 31.1 (CC BY 4.0). Selection weights follow the DHS final rule effective Feb 27, 2026.
             </p>
             <p className="mt-1">
               <strong style={{ color: 'var(--foreground)' }}>Not legal advice.</strong> Consult an immigration attorney for guidance on your specific situation.
