@@ -7,7 +7,7 @@ Where the project stands and what is next. Update this file whenever either chan
 ## Current state
 
 - **Live site:** <https://h1b-compass-sigma.vercel.app>. Merging to `master` deploys it.
-- **Data in the live database:** 2026-27 prevailing wages (449,440 rows), May 2024 BLS wages (186,841 rows), 111 policy documents. The [data status page](https://h1b-compass-sigma.vercel.app/data-status) shows the latest once this branch is merged.
+- **Data in the live database:** 2026-27 prevailing wages (449,440 rows), May 2024 BLS wages (186,841 rows), 111 policy documents. The [data status page](https://h1b-compass-sigma.vercel.app/data-status) shows the latest.
 - **Daily refresh:** Vercel Cron calls `/api/refresh` at noon UTC, using `CRON_SECRET` from the Vercel project settings.
 
 ## Done
@@ -26,7 +26,8 @@ Where the project stands and what is next. Update this file whenever either chan
 2. **Shrink `wages_oflc` before July 2027.** The database is at 442 MB, and this table takes 297 MB because it repeats area names on every row. The next wage year may not fit on a small database plan.
 3. **Drop the unused tables** `occupations`, `soc_match_index` and `locations`. This changes the live database, so back it up first.
 4. **Load the May 2025 BLS wages.** BLS blocks scripted downloads, so get the file in a browser.
-5. **After February 9, 2027:** load the new official wages once the Department of Labor publishes them. Estimates stop on their own.
+5. **Upgrade major package versions by hand.** Prisma 7 and TypeScript 7 both failed the automatic checks in December 2026. Dependabot only opens small updates.
+6. **After February 9, 2027:** load the new official wages once the Department of Labor publishes them. Estimates stop on their own.
 
 ## Working on it
 
